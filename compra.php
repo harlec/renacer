@@ -560,6 +560,7 @@ foreach ($proveedoresl as $key) {
 
 						if(response.respuesta == false){
 							swal('Advertencia',response.mensaje,'warning');
+								$('#guardar_venta').show(); // permitir reintentar tras iniciar sesión
 							
 
 
@@ -586,7 +587,9 @@ foreach ($proveedoresl as $key) {
 		});
 
 		
-	    console.log( "ready!" );
+	    // Mantener viva la sesión mientras se llena una compra larga (ping cada 5 min)
+		    setInterval(function(){ $.get('/inc/keepalive.php'); }, 300000);
+		    console.log( "ready!" );
 	});
 		
 	</script>

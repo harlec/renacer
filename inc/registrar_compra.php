@@ -1,6 +1,12 @@
 <?php
 session_start();
-$id_usuario = $_SESSION['id_usr']; 
+
+// Sesión vencida: no se guarda nada (antes se grababa stock con compra 0 y usuario nulo)
+if (empty($_SESSION['ingress']) || empty($_SESSION['id_usr'])) {
+	echo json_encode(array('respuesta' => false, 'sesion_expirada' => true, 'mensaje' => 'Tu sesión expiró. NO se guardó la compra. Abre el login en otra pestaña, inicia sesión y vuelve a presionar Guardar (no recargues esta página).', 'venta_id' => ''));
+	exit;
+}
+$id_usuario = $_SESSION['id_usr'];
 
 include('sdba/sdba.php'); // include main file
 
@@ -60,6 +66,11 @@ if (isset($_POST) && !empty($_POST)) {
 			$data = array('id_compra'=>'','fecha'=> $fecha,'fecha_ingreso'=>$fecha_ingreso,'fecha_despacho'=>$fecha_despacho,'guia'=>$guia,'serie_f'=>$serie,'numero_f'=>$numero,'total'=>$total,'moneda'=>$moneda,'proveedor'=>$proveedor,'usuario'=>$id_usuario,'observacion'=>$observaciones,'exonerada'=>$exonerada,'estado'=>'0','forma_pago'=>$forma_pago,'fecha_compromiso_pago'=>$fecha_compromiso_pago,'flete_modo'=>$flete_modo,'flete_tarifa'=>$flete_tarifa,'flete_bultos'=>$flete_bultos,'flete_total'=>$flete_total);
 			$ventas->insert($data);
 			$venta_id = $ventas->insert_id();
+				// Si la cabecera no se guardó, abortar: no tocar detalle ni stock
+				if (!$venta_id) {
+					echo json_encode(array('respuesta' => false, 'mensaje' => 'No se pudo guardar la compra. No se modificó el stock.', 'venta_id' => ''));
+					exit;
+				}
 			if ($venta_id) {
 				$respuestaOk = true;
 				$mensajeError = 'entro';
