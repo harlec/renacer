@@ -244,7 +244,8 @@ foreach ($ventas_list as $value) {
 	    	var email = $('#email').val();
 	    	var opcion = $btn.val();
 	    	var id_ca = $('#id').val();
-	    	var str1 = 'ruc=' + ruc +'&denominacion=' + denominacion + '&direccion=' + direccion +'&accion=' + opcion+'&id=' + id_ca+'&telefono=' + telefono+'&email=' + email;
+	    	// como objeto para que jQuery codifique razones sociales con "&" (ej. "PEREZ & HIJOS")
+	    	var str1 = { ruc: ruc, denominacion: denominacion, direccion: direccion, accion: opcion, id: id_ca, telefono: telefono, email: email };
 
 	    	$btn.prop('disabled', true);
 		  	$.ajax({
@@ -354,27 +355,35 @@ foreach ($ventas_list as $value) {
 			  	}
 			});
 		});
+		// Consulta RUC en Migo (mismo endpoint que factura.php; el token está en Configuración)
+		var rucConsultado = '';
+		$('#addnew').on('click', function () { rucConsultado = ''; });
 		$( "#ruc" ).on('change paste keyup', function() {
-			if(this.value.length==11){
-                  var ruc = $(this).val();
+			var ruc = $.trim($(this).val());
+			if (ruc.length != 11) { rucConsultado = ''; return; }
+			if (ruc === rucConsultado) return; // keyup y change disparan dos veces
+			rucConsultado = ruc;
 
-                  var xhr = new XMLHttpRequest();
-                  xhr.open("GET", "https://apisunat.harlec.com.pe/api/v1/ruc/" + ruc);
-                  xhr.setRequestHeader("Accept", "application/json");
-                  xhr.setRequestHeader("Authorization", "Bearer 0f9d806a79e9380c946795a33ed530f95fd5cf1142625dd94d557711f7a59bdd");
-                  xhr.send();
-
-                  xhr.onload = function () {
-				    if (xhr.readyState === xhr.DONE) {
-				        if (xhr.status === 200) {
-				        	var data = JSON.parse(xhr.response);
-				            $('#denominacion').val(data.razon_social);
-				            $('#direccion').val(data.direccion);
-				        }
-				    }
-				};
-			}
-
+			$.ajax({
+				type: 'POST',
+				dataType: 'json',
+				url: '/inc/consulta_documento.php',
+				data: { tipo: 'ruc', numero: ruc },
+				success: function (data) {
+					if ($.trim($('#ruc').val()) !== ruc) return; // ya cambió el RUC
+					if (data && data.nombre_o_razon_social) {
+						$('#denominacion').val(data.nombre_o_razon_social);
+						$('#direccion').val(data.direccion || '');
+					} else {
+						rucConsultado = '';
+						Swal.fire('Advertencia', (data && (data.error || data.message)) || 'No se encontró el RUC', 'warning');
+					}
+				},
+				error: function () {
+					rucConsultado = '';
+					Swal.fire('Advertencia', 'No se pudo consultar el RUC', 'warning');
+				}
+			});
 		});
 	});
 		
