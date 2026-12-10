@@ -104,12 +104,36 @@ if ($migrada) {
 	<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/7.0.5/sweetalert2.min.css">
 	<link rel="stylesheet" type="text/css" href="/assets/css/select2.min.css?v=<?= $v ?>">
 	<style>
-		.canasta-items { font-size: 12px; color: #666; margin: 4px 0 0; padding-left: 16px; }
 		.num { text-align: right; white-space: nowrap; }
-		.badge-stock { font-size: 15px; padding: 4px 10px; }
 		#receta td { vertical-align: middle; }
 		#receta input { width: 70px; }
 		.inactiva { opacity: .55; }
+
+		.cn-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 16px; }
+		.cn-resumen { display: flex; gap: 18px; flex-wrap: wrap; color: #555; }
+		.cn-resumen b { color: #222; }
+
+		.cn-card { border: 1px solid #e3e3e3; border-left: 4px solid #ff8101; border-radius: 6px; background: #fff; padding: 14px 16px; margin-bottom: 14px; }
+		.cn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+		.cn-nombre { font-size: 17px; font-weight: bold; text-transform: uppercase; }
+		.cn-precio { font-size: 20px; color: #ff8101; font-weight: bold; margin-top: 2px; }
+		.cn-stock { text-align: center; min-width: 80px; }
+		.cn-stock-num { font-size: 30px; font-weight: bold; line-height: 1; color: #3c763d; }
+		.cn-stock-num.cero { color: #bbb; }
+		.cn-stock-lbl { font-size: 11px; color: #888; text-transform: uppercase; }
+
+		.cn-items { margin: 12px 0; display: flex; flex-wrap: wrap; gap: 6px; }
+		.cn-chip { background: #f4f4f4; border: 1px solid #e6e6e6; border-radius: 14px; padding: 3px 10px; font-size: 12px; }
+		.cn-chip small { color: #888; }
+
+		.cn-stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; border-top: 1px solid #eee; padding-top: 10px; }
+		.cn-stats > div { display: flex; flex-direction: column; }
+		.cn-stats span { font-size: 11px; color: #888; text-transform: uppercase; }
+		.cn-stats b { font-size: 15px; }
+		.cn-stats small { font-size: 11px; color: #888; }
+		@media (max-width: 900px) { .cn-stats { grid-template-columns: repeat(2, 1fr); } }
+
+		.cn-acciones { margin-top: 12px; display: flex; gap: 6px; flex-wrap: wrap; }
 	</style>
 </head>
 <body class="mobile dashboard">
@@ -137,60 +161,75 @@ if ($migrada) {
 	<div class="kbg">
 		<div class="cuerpo">
 			<div class="titulo">
-				<div class="container-fluid"><div class="row">
-					<div class="col-xs-8"><h3>Canastas</h3></div>
-					<?php if ($es_admin && $migrada): ?>
-					<div class="col-xs-4 text-right"><button id="nueva" style="margin-top:6px" class="btn btn-success">+ Nueva canasta</button></div>
-					<?php endif; ?>
-				</div></div>
+				<h3>Canastas</h3>
 			</div>
 			<div class="container-fluid">
 				<div class="panel panel-default pa"><div class="panel-body">
 				<?php if (!$migrada): ?>
 					<div class="alert alert-warning">Falta ejecutar <code>sql/add_canastas.sql</code> en la base de datos.</div>
-				<?php elseif (!$canastas): ?>
-					<p class="text-muted">Aún no hay canastas. Crea una con <b>+ Nueva canasta</b>, luego <b>Armar</b> las que tengas listas.</p>
 				<?php else: ?>
-					<table class="table table-hover">
-						<thead><tr>
-							<th>Canasta</th>
-							<th class="num">Precio</th>
-							<th class="num" title="Suma del precio de venta de los productos sueltos">Valor productos</th>
-							<th class="num">Costo</th>
-							<th class="num">Armadas</th>
-							<th class="num" title="Cuántas más se pueden armar con el stock actual">Se pueden armar</th>
-							<th></th>
-						</tr></thead>
-						<tbody>
-						<?php foreach ($canastas as $c): ?>
-							<tr class="<?= $c['estado'] == '1' ? '' : 'inactiva' ?>">
-								<td>
-									<b><?= h($c['nom_prod']) ?></b><?= $c['estado'] == '1' ? '' : ' <span class="label label-default">inactiva</span>' ?>
-									<ul class="canasta-items">
-									<?php foreach ($c['items'] as $it): ?>
-										<li><?= floatval($it['cantidad']) ?> × <?= h($it['nom_prod']) ?> <small>(<?= h($it['variante']) ?>)</small></li>
-									<?php endforeach; ?>
-									</ul>
-								</td>
-								<td class="num">S/ <?= number_format($c['precio'], 2) ?></td>
-								<td class="num">S/ <?= number_format($c['valor'], 2) ?></td>
-								<td class="num">S/ <?= number_format($c['costo'], 2) ?></td>
-								<td class="num"><span class="badge badge-stock"><?= floatval($c['stockp']) ?></span></td>
-								<td class="num"><?= $c['posibles'] === null ? '-' : $c['posibles'] ?></td>
-								<td class="text-right" style="white-space:nowrap">
-									<?php if ($c['estado'] == '1'): ?>
-									<button class="btn btn-sm btn-success armar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= (int)$c['posibles'] ?>">Armar</button>
-									<?php endif; ?>
-									<button class="btn btn-sm btn-warning desarmar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= floatval($c['stockp']) ?>" <?= $c['stockp'] > 0 ? '' : 'disabled' ?>>Desarmar</button>
-									<?php if ($es_admin): ?>
-									<button class="btn btn-sm btn-default editar" data-id="<?= $c['id_producto'] ?>">Editar</button>
-									<button class="btn btn-sm btn-link estado" data-id="<?= $c['id_producto'] ?>" data-estado="<?= $c['estado'] == '1' ? '0' : '1' ?>"><?= $c['estado'] == '1' ? 'Desactivar' : 'Activar' ?></button>
-									<?php endif; ?>
-								</td>
-							</tr>
-						<?php endforeach; ?>
-						</tbody>
-					</table>
+					<?php
+						$tot_armadas = 0; $tot_valor_stock = 0;
+						foreach ($canastas as $c) { $tot_armadas += $c['stockp']; $tot_valor_stock += $c['stockp'] * $c['precio']; }
+					?>
+					<div class="cn-toolbar">
+						<div class="cn-resumen">
+							<span><b><?= count($canastas) ?></b> tipo(s)</span>
+							<span><b><?= floatval($tot_armadas) ?></b> armadas</span>
+							<span>Valor en canastas: <b>S/ <?= number_format($tot_valor_stock, 2) ?></b></span>
+						</div>
+						<?php if ($es_admin): ?>
+						<button id="nueva" class="btn btn-success">+ Nueva canasta</button>
+						<?php endif; ?>
+					</div>
+
+					<?php if (!$canastas): ?>
+						<p class="text-muted" style="margin-top:20px">Aún no hay canastas. Crea una con <b>+ Nueva canasta</b>, luego <b>Armar</b> las que tengas listas.</p>
+					<?php endif; ?>
+
+					<?php foreach ($canastas as $c):
+						$ganancia = $c['precio'] - $c['costo'];
+						$margen   = $c['precio'] > 0 ? round($ganancia / $c['precio'] * 100) : 0;
+						$dif      = $c['precio'] - $c['valor'];
+					?>
+					<div class="cn-card <?= $c['estado'] == '1' ? '' : 'inactiva' ?>">
+						<div class="cn-head">
+							<div>
+								<div class="cn-nombre"><?= h($c['nom_prod']) ?><?= $c['estado'] == '1' ? '' : ' <span class="label label-default">inactiva</span>' ?></div>
+								<div class="cn-precio">S/ <?= number_format($c['precio'], 2) ?></div>
+							</div>
+							<div class="cn-stock">
+								<div class="cn-stock-num <?= $c['stockp'] > 0 ? '' : 'cero' ?>"><?= floatval($c['stockp']) ?></div>
+								<div class="cn-stock-lbl">armadas</div>
+							</div>
+						</div>
+
+						<div class="cn-items">
+							<?php foreach ($c['items'] as $it): ?>
+								<span class="cn-chip"><b><?= floatval($it['cantidad']) ?>×</b> <?= h($it['nom_prod']) ?> <small><?= h($it['variante']) ?></small></span>
+							<?php endforeach; ?>
+						</div>
+
+						<div class="cn-stats">
+							<div><span>Productos sueltos</span><b>S/ <?= number_format($c['valor'], 2) ?></b>
+								<small class="<?= $dif >= 0 ? 'text-success' : 'text-danger' ?>"><?= $dif >= 0 ? '+' : '−' ?> <?= number_format(abs($dif), 2) ?> vs precio</small></div>
+							<div><span>Costo</span><b>S/ <?= number_format($c['costo'], 2) ?></b></div>
+							<div><span>Ganancia</span><b class="<?= $ganancia >= 0 ? 'text-success' : 'text-danger' ?>">S/ <?= number_format($ganancia, 2) ?></b><small><?= $margen ?>%</small></div>
+							<div><span>Se pueden armar</span><b><?= $c['posibles'] === null ? '-' : $c['posibles'] ?></b><small>con el stock actual</small></div>
+						</div>
+
+						<div class="cn-acciones">
+							<?php if ($c['estado'] == '1'): ?>
+							<button class="btn btn-success armar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= (int)$c['posibles'] ?>" <?= $c['posibles'] > 0 ? '' : 'disabled' ?>>+ Armar</button>
+							<?php endif; ?>
+							<button class="btn btn-warning desarmar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= floatval($c['stockp']) ?>" <?= $c['stockp'] > 0 ? '' : 'disabled' ?>>− Desarmar</button>
+							<?php if ($es_admin): ?>
+							<button class="btn btn-default editar" data-id="<?= $c['id_producto'] ?>">Editar</button>
+							<button class="btn btn-link estado" data-id="<?= $c['id_producto'] ?>" data-estado="<?= $c['estado'] == '1' ? '0' : '1' ?>"><?= $c['estado'] == '1' ? 'Desactivar' : 'Activar' ?></button>
+							<?php endif; ?>
+						</div>
+					</div>
+					<?php endforeach; ?>
 				<?php endif; ?>
 
 				<?php if ($movs): ?>
@@ -235,7 +274,7 @@ if ($migrada) {
 						</div>
 						<div class="col-xs-6 form-group">
 							<label for="c_categoria">Categoría</label>
-							<select class="form-control" id="c_categoria"><?= $categorias_l ?></select>
+							<select class="form-control" id="c_categoria"><option value="">-- elegir categoría --</option><?= $categorias_l ?></select>
 						</div>
 					</div>
 					<label>Productos que lleva</label>
@@ -377,7 +416,12 @@ $(function() {
 	$('#receta').on('input change', '.r_cant', recalcular);
 	$('#receta').on('click', '.r_quitar', function() { $(this).closest('tr').remove(); recalcular(); });
 	$('#c_precio').on('input', recalcular);
-	$('#nueva, #cancelar').on('click', limpiar);
+	$('#cancelar').on('click', limpiar);
+	$('#nueva').on('click', function() {
+		limpiar();
+		$('html, body').animate({ scrollTop: $('.detalles').offset().top - 80 }, 200);
+		$('#c_nombre').focus();
+	});
 
 	$('.editar').on('click', function() {
 		$.getJSON('/inc/canastas_api.php', { accion: 'detalle', id: $(this).data('id') }, function(r) {
