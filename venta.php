@@ -653,7 +653,13 @@ $('div.dataTables_filter input').on('keyup', function() {
 	    CATALOGO_CANASTA.forEach(function(p) { mcCatalogo[p.id_vp] = p; });
 	    function mcEsc(s) { return $('<div>').text(s == null ? '' : s).html(); }
 	    $('#mc-producto').select2({
-	        dropdownParent: $('#modal-canasta'), placeholder: 'Buscar producto...', width: '100%',
+	        dropdownParent: $('#modal-canasta'), placeholder: 'Buscar producto / variante...', width: '100%',
+	        matcher: function(params, data) {
+	            var q = $.trim(params.term || '').toLowerCase();
+	            if (!q) return data;
+	            var t = (data.text || '').toLowerCase();
+	            return q.split(/\s+/).every(function(w) { return t.indexOf(w) !== -1; }) ? data : null;
+	        },
 	        data: CATALOGO_CANASTA.map(function(p) {
 	            return { id: p.id_vp, text: p.nombre + ' — ' + p.variante + ' — S/ ' + p.precio.toFixed(2) + ' (stock ' + p.stock + ')' };
 	        })

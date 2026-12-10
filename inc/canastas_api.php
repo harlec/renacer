@@ -45,13 +45,12 @@ function mover_stock($conn, $pid, $delta, $motivo, $fecha) {
 function receta($conn, $id_canasta) {
     $id_canasta = intval($id_canasta);
     $r = $conn->query("SELECT ci.id_item, ci.id_producto, ci.id_vp, ci.cantidad,
-                              p.nom_prod, p.stockp, m.marca, v.variante,
+                              p.nom_prod, p.stockp, v.variante,
                               vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
                        FROM canasta_items ci
                        JOIN productos p    ON p.id_producto = ci.id_producto
                        JOIN variante_p vp  ON vp.id_vp = ci.id_vp
                        LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
-                       LEFT JOIN marca m   ON m.id_marca = p.marca
                        WHERE ci.id_canasta = $id_canasta
                        ORDER BY ci.id_item");
     $items = [];
@@ -81,7 +80,7 @@ try {
     case 'detalle':
         $c = canasta($conn, $id);
         if (!$c) responder(false, 'La canasta no existe.');
-        $rv = $conn->query("SELECT id_vp, precio_vp FROM variante_p WHERE producto_vp = $id AND state_vp = '1' ORDER BY id_vp LIMIT 1");
+        $rv = $conn->query("SELECT id_vp, precio_vp FROM variante_p WHERE producto_vp = $id ORDER BY id_vp LIMIT 1");
         $vp = $rv ? $rv->fetch_assoc() : null;
         responder(true, 'ok', [
             'canasta' => [
@@ -119,7 +118,7 @@ try {
         foreach ($items as $ivp => $cant) {
             $r  = $conn->query("SELECT vp.producto_vp, vp.precioc_vp, p.es_canasta, p.nom_prod
                                 FROM variante_p vp JOIN productos p ON p.id_producto = vp.producto_vp
-                                WHERE vp.id_vp = $ivp AND vp.state_vp = '1'");
+                                WHERE vp.id_vp = $ivp");
             $vp = $r ? $r->fetch_assoc() : null;
             if (!$vp) responder(false, "Una de las presentaciones elegidas ya no existe (id $ivp).");
             if ($vp['es_canasta'] == 1) responder(false, 'Una canasta no puede contener otra canasta (' . $vp['nom_prod'] . ').');

@@ -55,22 +55,25 @@ if ($migrada) {
         }
     }
 
-    // Catálogo de presentaciones para armar la receta (sin canastas, solo activos)
-    $rp = $conn->query("SELECT vp.id_vp, vp.producto_vp, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp,
-                               p.nom_prod, p.stockp, m.marca, v.variante
+    // Catálogo de presentaciones (variantes) para armar la receta: las mismas que lista venta.php
+    // (variante_p de productos activos), sin canastas. Precio = precio de la variante.
+    $rp = $conn->query("SELECT vp.id_vp, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp,
+                               p.codigo_producto, p.nom_prod, p.stockp, v.variante
                         FROM variante_p vp
                         JOIN productos p ON p.id_producto = vp.producto_vp
                         LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
-                        LEFT JOIN marca m ON m.id_marca = p.marca
-                        WHERE vp.state_vp = '1' AND p.estado = '1' AND p.es_canasta = 0
+                        WHERE p.estado = '1' AND IFNULL(p.es_canasta, 0) = 0
                         ORDER BY p.nom_prod, vp.cantidad_vp");
+    if (!$rp) error_log('canastas.php catálogo: ' . $conn->error);
     while ($rp && $row = $rp->fetch_assoc()) {
+        $cvp = floatval($row['cantidad_vp']) ?: 1;
         $catalogo[] = [
             'id_vp'     => (int)$row['id_vp'],
-            'nombre'    => trim($row['nom_prod'] . ' ' . $row['marca']),
-            'variante'  => $row['variante'] . ' (' . floatval($row['cantidad_vp']) . ')',
+            'nombre'    => trim($row['codigo_producto'] . ' ' . $row['nom_prod']),
+            'variante'  => $row['variante'] . '(' . floatval($row['cantidad_vp']) . ')',
             'precio'    => floatval($row['precio_vp']),
             'costo'     => floatval($row['precioc_vp']),
+            'stock'     => round(floatval($row['stockp']) / $cvp, 3),
         ];
     }
 
@@ -225,6 +228,10 @@ if ($migrada) {
 						<div class="col-xs-6 form-group">
 							<label for="c_precio">Precio de venta (S/)</label>
 							<input class="form-control" id="c_precio" type="number" step="0.01" min="0">
+							<small id="c_sugerido" class="text-muted" style="display:none">
+								Sugerido: <b>S/ <span id="c_sugerido_val"></span></b>
+								<a href="#" id="c_usar_sugerido">usar</a>
+							</small>
 						</div>
 						<div class="col-xs-6 form-group">
 							<label for="c_categoria">Categoría</label>
@@ -300,10 +307,20 @@ $(function() {
 	// ---------- Formulario de canasta ----------
 	if (!$('#form-canasta').length) return;
 
+	// Buscador de variantes: cada palabra escrita debe aparecer (en cualquier orden), p.ej. "panet donof".
+	function matcherPalabras(params, data) {
+		var q = $.trim(params.term || '').toLowerCase();
+		if (!q) return data;
+		var t = (data.text || '').toLowerCase();
+		return q.split(/\s+/).every(function(w) { return t.indexOf(w) !== -1; }) ? data : null;
+	}
 	$('#c_producto').select2({
-		placeholder: 'Buscar producto...', width: '100%',
-		data: CATALOGO.map(function(p) { return { id: p.id_vp, text: p.nombre + ' — ' + p.variante + ' — S/ ' + p.precio.toFixed(2) }; })
+		placeholder: 'Buscar producto / variante...', width: '100%', matcher: matcherPalabras,
+		data: CATALOGO.map(function(p) {
+			return { id: p.id_vp, text: p.nombre + ' — ' + p.variante + ' — S/ ' + p.precio.toFixed(2) + ' (stock ' + p.stock + ')' };
+		})
 	});
+	$('#c_producto').on('select2:select', function() { $('#c_agregar').click(); });
 	$('#c_categoria').select2({ width: '100%' });
 
 	function filaReceta(id_vp, cantidad) {
@@ -328,12 +345,24 @@ $(function() {
 			valor += c * p.precio; costo += c * p.costo;
 			$(this).find('.r_sub').text((c * p.precio).toFixed(2));
 		});
+		// Precio sugerido: la suma de las variantes redondeada hacia arriba al siguiente S/ 5
+		// (95 -> 100). Solo se llena solo si el precio no se escribió a mano.
+		var sugerido = valor > 0 ? Math.ceil(valor / 5 - 1e-9) * 5 : 0;
+		$('#c_sugerido_val').text(sugerido.toFixed(2));
+		$('#c_sugerido').toggle(sugerido > 0);
+		if (!precioManual) $('#c_precio').val(sugerido > 0 ? sugerido.toFixed(2) : '');
 		var precio = parseFloat($('#c_precio').val()) || 0;
 		$('#r_valor').text(valor.toFixed(2));
 		$('#r_costo').text(costo.toFixed(2));
 		$('#r_margen').text(precio > 0 ? (precio - costo).toFixed(2) : '-');
 	}
+	var precioManual = false;
+	$('#c_precio').on('input', function() { precioManual = $(this).val() !== ''; });
+	$('#c_usar_sugerido').on('click', function(e) {
+		e.preventDefault(); precioManual = false; recalcular();
+	});
 	function limpiar() {
+		precioManual = false;
 		$('#c_id').val('0'); $('#c_nombre').val(''); $('#c_precio').val('');
 		$('#receta tbody').empty(); $('#aviso-armadas').hide();
 		$('#form-titulo').text('Nueva canasta'); recalcular();
@@ -356,6 +385,7 @@ $(function() {
 			limpiar();
 			$('#form-titulo').text('Editar canasta');
 			$('#c_id').val(r.canasta.id); $('#c_nombre').val(r.canasta.nombre); $('#c_precio').val(r.canasta.precio);
+			precioManual = true; // conservar el precio guardado; el sugerido se muestra al lado
 			$('#c_categoria').val(r.canasta.categoria).trigger('change');
 			r.items.forEach(function(it) {
 				if (!porVp[it.id_vp]) porVp[it.id_vp] = { nombre: it.nom_prod, variante: it.variante + ' (' + it.cantidad_vp + ')', precio: it.precio_vp, costo: it.precioc_vp };
