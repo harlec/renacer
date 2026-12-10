@@ -67,6 +67,9 @@ foreach ($ventas_list as $value) {
 	      		<li class="active">
 	      			<a href="variantes.php">Variantes</a>
 	      		</li>
+	      		<li >
+	      			<a href="canastas.php">Canastas</a>
+	      		</li>
 	      	</ul>
 	      </div>
 	    </nav>

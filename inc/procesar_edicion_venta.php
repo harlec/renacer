@@ -62,6 +62,16 @@ if (isset($_POST) && !empty($_POST)) {
                     }
                 }
 
+                // Canastas modificadas al vender: sus cambios movieron stock de otros productos que
+                // esta edición no reconstruye. Se debe anular y registrar de nuevo.
+                try {
+                    $rcan = $conn_mov->query("SELECT 1 FROM detalle_venta_canasta WHERE id_venta = $id_venta_int LIMIT 1");
+                    $tiene_canasta_mod = $rcan && $rcan->fetch_assoc();
+                } catch (Throwable $e) { $tiene_canasta_mod = false; }
+                if ($tiene_canasta_mod) {
+                    throw new Exception('Esta venta tiene una canasta modificada — no se puede editar. Anúlala y regístrala de nuevo.');
+                }
+
                 // PRE-VALIDACIÓN: verificar stock suficiente ANTES de tocar nada
                 // Calculamos el stock efectivo = stock actual + lo que ya ocupa esta venta
                 $detalle_precheck = Sdba::table('detalle_ventas');

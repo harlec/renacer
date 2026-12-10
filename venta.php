@@ -23,6 +23,7 @@ $variantes_p->where('estado', '1', 'productos');
 $variantes_p_l = $variantes_p->get();
 
 $datos = '';
+$catalogo_canasta = array();
 $i = 1;
 foreach ($variantes_p_l as $value) {
     if (empty($value['nom_prod'])) continue;
@@ -34,17 +35,51 @@ foreach ($variantes_p_l as $value) {
 	$stocktt = round($value['stockp']/$value['cantidad_vp'], 3);
 	$marcan = $ventas_l['marca'];
 	$precio_final = $value['precio_vp']/$value['cantidad_vp'];
+	$es_canasta = !empty($value['es_canasta']);
 
-	$datos .='<tr> 
+	// Catálogo para agregar productos a una canasta al venderla (ver modal #modal-canasta)
+	if (!$es_canasta) {
+		$catalogo_canasta[] = array(
+			'id_vp'  => (int)$value['id_vp'],
+			'nombre' => trim($value['nom_prod'].' '.$marcan),
+			'variante' => $value['variante'].'('.floatval($value['cantidad_vp']).')',
+			'precio' => floatval($value['precio_vp']),
+			'stock'  => $stocktt,
+		);
+	}
+
+	$datos .='<tr>
     			<td style="text-transform:uppercase;" class="nom_prod">'.$value['codigo_producto'].' '.$value['nom_prod'].' '.$marcan.'</td>
     			<td style="text-transform:uppercase;" class="unidad"><input type="hidden" class="id_vp" value="'.$value['id_vp'].'">'.'<input type="hidden" class="cantidad_vp" value="'.$value['cantidad_vp'].'">'.$value['variante'].'('.$value['cantidad_vp'].')</td>
     			<td class="stock">'.$stocktt.'</td>
 				<td><input type="hidden" class="precio_venta" value="'.$precio_final.'">'.$value['precio_vp'].'</td>
-    			<td><button id="agregar" value="'.$value['id_producto'].'" class="btn btn-lg btn-success"> + </button></td>
+    			<td><button id="agregar" value="'.$value['id_producto'].'" data-canasta="'.($es_canasta ? '1' : '0').'" class="btn btn-lg btn-success"> + </button></td>
     		  </tr>';
     $i++;
-	
+
 }
+
+// Recetas de las canastas: lo que lleva cada una, para poder quitar/cambiar productos al vender.
+$recetas_canasta = array();
+try {
+	$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+	$cn->set_charset('utf8');
+	$rr = $cn->query("SELECT ci.id_item, ci.id_canasta, ci.id_vp, ci.cantidad, p.nom_prod, v.variante, vp.cantidad_vp, vp.precio_vp
+	                  FROM canasta_items ci
+	                  JOIN productos p ON p.id_producto = ci.id_producto
+	                  JOIN variante_p vp ON vp.id_vp = ci.id_vp
+	                  LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+	                  ORDER BY ci.id_item");
+	while ($rr && $it = $rr->fetch_assoc()) {
+		$recetas_canasta[$it['id_canasta']][] = array(
+			'id_item'  => (int)$it['id_item'],
+			'nombre'   => $it['nom_prod'].' '.$it['variante'].'('.floatval($it['cantidad_vp']).')',
+			'cantidad' => floatval($it['cantidad']),
+			'precio'   => floatval($it['precio_vp']),
+		);
+	}
+	$cn->close();
+} catch (Throwable $e) { /* tablas de canastas aún no creadas */ }
 
 
 
@@ -291,9 +326,52 @@ foreach ($empleados_venta_l as $emp) {
 			</div>
 		</div>
 	 	<!-- Tab panes -->
-		
 
-	  
+	<!-- Modificar canasta al vender: quitar / agregar productos; el precio se ajusta por la diferencia -->
+	<div class="modal fade" id="modal-canasta" tabindex="-1" role="dialog">
+		<div class="modal-dialog modal-lg" role="document">
+			<div class="modal-content">
+				<div class="modal-header">
+					<button type="button" class="close" data-dismiss="modal">&times;</button>
+					<h4 class="modal-title" id="mc-titulo">Modificar canasta</h4>
+				</div>
+				<div class="modal-body">
+					<div class="row">
+						<div class="col-md-6">
+							<h5><b>Lo que lleva</b> <small class="text-muted">— indica cuánto quitar</small></h5>
+							<table class="table table-condensed" id="mc-receta">
+								<thead><tr><th>Producto</th><th class="text-right">Lleva</th><th class="text-right">Precio</th><th>Quitar</th></tr></thead>
+								<tbody></tbody>
+							</table>
+						</div>
+						<div class="col-md-6">
+							<h5><b>Agregar</b></h5>
+							<div style="display:flex;gap:6px;margin-bottom:8px">
+								<select id="mc-producto" style="flex:1"><option value=""></option></select>
+								<button type="button" id="mc-agregar" class="btn btn-primary">Agregar</button>
+							</div>
+							<table class="table table-condensed" id="mc-agrega">
+								<thead><tr><th>Producto</th><th>Cant.</th><th class="text-right">Precio</th><th></th></tr></thead>
+								<tbody></tbody>
+							</table>
+						</div>
+					</div>
+					<div class="text-right" style="font-size:15px">
+						Precio canasta: S/ <span id="mc-base"></span>
+						&nbsp; Diferencia: <b id="mc-dif"></b>
+						&nbsp; <b>Nuevo precio: S/ <span id="mc-nuevo"></span></b>
+						<div class="text-muted" style="font-size:12px">Lo quitado vuelve al stock; lo agregado se descuenta. Luego puedes ajustar el precio a mano en la línea.</div>
+					</div>
+				</div>
+				<div class="modal-footer">
+					<button type="button" class="btn btn-default pull-left" id="mc-restablecer">Sin cambios</button>
+					<button type="button" class="btn btn-default" data-dismiss="modal">Cancelar</button>
+					<button type="button" class="btn btn-success" id="mc-aplicar">Aplicar</button>
+				</div>
+			</div>
+		</div>
+	</div>
+
 	<!-- jQuery (necessary for Bootstrap's JavaScript plugins) -->
 	<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
 	<script src="/assets/js/jquery-ui.min.js?v=<?= $v ?>"></script>
@@ -303,6 +381,8 @@ foreach ($empleados_venta_l as $emp) {
 	<script src="/assets/js/select2.full.min.js?v=<?= $v ?>"></script>
 	<script >
 	// A $( document ).ready() block.
+	var RECETAS = <?= json_encode($recetas_canasta, JSON_UNESCAPED_UNICODE) ?>;
+	var CATALOGO_CANASTA = <?= json_encode($catalogo_canasta, JSON_UNESCAPED_UNICODE) ?>;
 	$(document ).ready(function() {
 
 	    $('input[name="es_empleado"]').on('change', function() {
@@ -538,6 +618,7 @@ $('div.dataTables_filter input').on('keyup', function() {
 		    var stock_units = parseFloat(stock) * parseFloat(cantidad_vp);
 		    var cantidad = 1;
 		    var id_p = $(this).val();
+		    var es_canasta = $(this).data('canasta') == 1 && RECETAS[id_p];
 		    var monto = precio*cantidad_vp;
 			var monto1 = Number(monto.toFixed(2));
 
@@ -554,7 +635,10 @@ $('div.dataTables_filter input').on('keyup', function() {
 		    	total = monto*1 + total*1;
 		    	total1 = Number(total.toFixed(2));
 
-		    	$('#items tr:last').after('<tr class="child"><input type="hidden" class="id_vp" value="'+id_vp+'" name="id_vp[]" ><input type="hidden" class="stocki" value="'+stock_units+'" name="stock[]" ><input type="hidden" value="'+id_p+'" name="id_pro[]" ><td><input class="cantidad" type="number" max="'+stock_units+'" value="'+cantidad_vp+'" name="cantidad[]"></td><td style="text-transform:uppercase;">'+nombre+'</td><td style="text-transform:uppercase;">'+unidad+'</td><td><input type="number" class="pre" value="'+precio+'" name="precio[]"></td><td ><input class="mon" type="text" value="'+monto1+'" name="total_pre[]" ></td><td><button value="'+monto+'" class="borrar">x</button></td></tr>');
+		    	var extra_canasta = es_canasta
+		    		? '<br><button type="button" class="btn btn-xs btn-info mod-canasta" style="text-transform:none">Modificar canasta</button><div class="resumen-canasta" style="font-size:11px;text-transform:none"></div>'
+		    		: '';
+		    	$('#items tr:last').after('<tr class="child"' + (es_canasta ? ' data-canasta="'+id_p+'" data-base="'+precio+'"' : '') + '><input type="hidden" class="id_vp" value="'+id_vp+'" name="id_vp[]" ><input type="hidden" class="stocki" value="'+stock_units+'" name="stock[]" ><input type="hidden" value="'+id_p+'" name="id_pro[]" ><input type="hidden" class="canasta_mods" value="" name="canasta_mods[]" ><td><input class="cantidad" type="number" max="'+stock_units+'" value="'+cantidad_vp+'" name="cantidad[]"></td><td style="text-transform:uppercase;">'+nombre+extra_canasta+'</td><td style="text-transform:uppercase;">'+unidad+'</td><td><input type="number" class="pre" value="'+precio+'" name="precio[]"></td><td ><input class="mon" type="text" value="'+monto1+'" name="total_pre[]" ></td><td><button value="'+monto+'" class="borrar">x</button></td></tr>');
 		    	$("#total").val(total);
 		    	$("#total1").val(total1);
 
@@ -562,6 +646,99 @@ $('div.dataTables_filter input').on('keyup', function() {
 
 
 		});
+	    // ---------- Modificar canasta ----------
+	    // canasta_mods de la línea = JSON {quita:[{id_item,cantidad}], agrega:[{id_vp,cantidad}]} por canasta.
+	    // El servidor vuelve a resolver productos y precios; aquí solo se calcula el precio sugerido.
+	    var mcFila = null, mcCatalogo = {};
+	    CATALOGO_CANASTA.forEach(function(p) { mcCatalogo[p.id_vp] = p; });
+	    function mcEsc(s) { return $('<div>').text(s == null ? '' : s).html(); }
+	    $('#mc-producto').select2({
+	        dropdownParent: $('#modal-canasta'), placeholder: 'Buscar producto...', width: '100%',
+	        data: CATALOGO_CANASTA.map(function(p) {
+	            return { id: p.id_vp, text: p.nombre + ' — ' + p.variante + ' — S/ ' + p.precio.toFixed(2) + ' (stock ' + p.stock + ')' };
+	        })
+	    });
+
+	    function mcFilaAgrega(id_vp, cantidad) {
+	        var p = mcCatalogo[id_vp];
+	        if (!p) return;
+	        var ex = $('#mc-agrega tbody tr[data-vp="' + id_vp + '"]');
+	        if (ex.length) { var i = ex.find('.mc-cant'); i.val((parseFloat(i.val()) || 0) + cantidad); }
+	        else {
+	            $('#mc-agrega tbody').append('<tr data-vp="' + id_vp + '"><td>' + mcEsc(p.nombre) + ' <small class="text-muted">' + mcEsc(p.variante) + '</small></td>' +
+	                '<td><input type="number" class="form-control input-sm mc-cant" style="width:70px" min="0" step="any" value="' + cantidad + '"></td>' +
+	                '<td class="text-right">' + p.precio.toFixed(2) + '</td>' +
+	                '<td><button type="button" class="btn btn-xs btn-danger mc-quitar-fila">x</button></td></tr>');
+	        }
+	        mcRecalcular();
+	    }
+	    function mcLeer() {
+	        var mods = { quita: [], agrega: [] }, dif = 0;
+	        $('#mc-receta tbody tr').each(function() {
+	            var q = parseFloat($(this).find('.mc-q').val()) || 0, max = parseFloat($(this).data('max'));
+	            if (q > max) { q = max; $(this).find('.mc-q').val(max); }
+	            if (q > 0) { mods.quita.push({ id_item: $(this).data('item'), cantidad: q }); dif -= q * parseFloat($(this).data('precio')); }
+	        });
+	        $('#mc-agrega tbody tr').each(function() {
+	            var c = parseFloat($(this).find('.mc-cant').val()) || 0, p = mcCatalogo[$(this).data('vp')];
+	            if (c > 0 && p) { mods.agrega.push({ id_vp: p.id_vp, cantidad: c }); dif += c * p.precio; }
+	        });
+	        return { mods: mods, dif: Math.round(dif * 100) / 100 };
+	    }
+	    function mcRecalcular() {
+	        var base = parseFloat(mcFila.data('base')) || 0, r = mcLeer();
+	        $('#mc-base').text(base.toFixed(2));
+	        $('#mc-dif').text((r.dif >= 0 ? '+ ' : '− ') + Math.abs(r.dif).toFixed(2)).css('color', r.dif >= 0 ? '#3c763d' : '#a94442');
+	        $('#mc-nuevo').text(Math.max(0, base + r.dif).toFixed(2));
+	    }
+
+	    $('#items').on('click', '.mod-canasta', function() {
+	        mcFila = $(this).closest('tr');
+	        var receta = RECETAS[mcFila.data('canasta')] || [];
+	        var actual = {}; try { actual = JSON.parse(mcFila.find('.canasta_mods').val() || '{}'); } catch (e) {}
+	        var quitado = {}; (actual.quita || []).forEach(function(q) { quitado[q.id_item] = q.cantidad; });
+	        $('#mc-titulo').text('Modificar: ' + mcFila.find('td:eq(1)').contents().first().text());
+	        var tb = $('#mc-receta tbody').empty();
+	        receta.forEach(function(it) {
+	            tb.append('<tr data-item="' + it.id_item + '" data-max="' + it.cantidad + '" data-precio="' + it.precio + '">' +
+	                '<td>' + mcEsc(it.nombre) + '</td><td class="text-right">' + it.cantidad + '</td><td class="text-right">' + it.precio.toFixed(2) + '</td>' +
+	                '<td><input type="number" class="form-control input-sm mc-q" style="width:70px" min="0" max="' + it.cantidad + '" step="any" value="' + (quitado[it.id_item] || 0) + '"></td></tr>');
+	        });
+	        $('#mc-agrega tbody').empty();
+	        (actual.agrega || []).forEach(function(a) { mcFilaAgrega(a.id_vp, a.cantidad); });
+	        mcRecalcular();
+	        $('#modal-canasta').modal('show');
+	    });
+	    $('#mc-agregar').on('click', function() {
+	        var vp = $('#mc-producto').val();
+	        if (!vp) return;
+	        mcFilaAgrega(parseInt(vp, 10), 1);
+	        $('#mc-producto').val(null).trigger('change');
+	    });
+	    $('#modal-canasta').on('input change', '.mc-q, .mc-cant', mcRecalcular);
+	    $('#modal-canasta').on('click', '.mc-quitar-fila', function() { $(this).closest('tr').remove(); mcRecalcular(); });
+	    $('#mc-restablecer').on('click', function() {
+	        $('#mc-receta .mc-q').val(0); $('#mc-agrega tbody').empty(); mcRecalcular();
+	    });
+	    $('#mc-aplicar').on('click', function() {
+	        var r = mcLeer(), base = parseFloat(mcFila.data('base')) || 0;
+	        var hay = r.mods.quita.length || r.mods.agrega.length;
+	        mcFila.find('.canasta_mods').val(hay ? JSON.stringify(r.mods) : '');
+	        // Resumen visible en la línea
+	        var txt = '';
+	        $('#mc-receta tbody tr').each(function() {
+	            var q = parseFloat($(this).find('.mc-q').val()) || 0;
+	            if (q > 0) txt += '<span class="text-danger">− ' + q + ' ' + mcEsc($(this).find('td:first').text()) + '</span><br>';
+	        });
+	        $('#mc-agrega tbody tr').each(function() {
+	            var c = parseFloat($(this).find('.mc-cant').val()) || 0, p = mcCatalogo[$(this).data('vp')];
+	            if (c > 0 && p) txt += '<span class="text-success">+ ' + c + ' ' + mcEsc(p.nombre + ' ' + p.variante) + '</span><br>';
+	        });
+	        mcFila.find('.resumen-canasta').html(txt);
+	        mcFila.find('.pre').val(Math.max(0, base + r.dif).toFixed(2)).trigger('change');
+	        $('#modal-canasta').modal('hide');
+	    });
+
 	    //borrar item
 	    $("#items").on('click', '.borrar', function () {
 		    //$(this).closest('tr').remove();

@@ -1,0 +1,391 @@
+<?php
+include('inc/control.php');
+$es_admin = ($_SESSION['type'] ?? '') === 'admin';
+
+$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn->set_charset('utf8');
+
+function h($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
+
+$migrada = false;
+try {
+    $rc = $conn->query("SHOW COLUMNS FROM productos LIKE 'es_canasta'");
+    $migrada = $rc && $rc->num_rows > 0;
+} catch (Throwable $e) {}
+
+$canastas = [];
+$catalogo = [];
+$categorias_l = '';
+$movs = [];
+
+if ($migrada) {
+    // Canastas con su receta: costo, valor de los productos sueltos y cuántas más se pueden armar
+    $r = $conn->query("SELECT p.id_producto, p.nom_prod, p.stockp, p.estado, p.precio_compra,
+                              (SELECT precio_vp FROM variante_p WHERE producto_vp = p.id_producto ORDER BY id_vp LIMIT 1) AS precio
+                       FROM productos p WHERE p.es_canasta = 1 ORDER BY p.estado DESC, p.nom_prod");
+    while ($r && $row = $r->fetch_assoc()) $canastas[(int)$row['id_producto']] = $row + ['items' => [], 'valor' => 0, 'costo' => 0, 'posibles' => null];
+
+    if ($canastas) {
+        $ids = implode(',', array_keys($canastas));
+        $ri = $conn->query("SELECT ci.id_canasta, ci.id_producto, ci.cantidad, p.nom_prod, p.stockp, v.variante,
+                                   vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
+                            FROM canasta_items ci
+                            JOIN productos p ON p.id_producto = ci.id_producto
+                            JOIN variante_p vp ON vp.id_vp = ci.id_vp
+                            LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+                            WHERE ci.id_canasta IN ($ids) ORDER BY ci.id_item");
+        $necesita = []; // [canasta][producto] = unidades base por canasta
+        while ($ri && $it = $ri->fetch_assoc()) {
+            $cid = (int)$it['id_canasta'];
+            $canastas[$cid]['items'][] = $it;
+            $canastas[$cid]['valor'] += $it['cantidad'] * $it['precio_vp'];
+            $canastas[$cid]['costo'] += $it['cantidad'] * $it['precioc_vp'];
+            $pid = (int)$it['id_producto'];
+            $necesita[$cid][$pid] = ($necesita[$cid][$pid] ?? 0) + $it['cantidad'] * ($it['cantidad_vp'] ?: 1);
+            $necesita[$cid]['_stock'][$pid] = floatval($it['stockp']);
+        }
+        foreach ($necesita as $cid => $prods) {
+            $stocks = $prods['_stock']; unset($prods['_stock']);
+            $min = null;
+            foreach ($prods as $pid => $base) {
+                $pos = $base > 0 ? floor(($stocks[$pid] + 1e-9) / $base) : 0;
+                $min = $min === null ? $pos : min($min, $pos);
+            }
+            $canastas[$cid]['posibles'] = max(0, (int)$min);
+        }
+    }
+
+    // Catálogo de presentaciones para armar la receta (sin canastas, solo activos)
+    $rp = $conn->query("SELECT vp.id_vp, vp.producto_vp, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp,
+                               p.nom_prod, p.stockp, m.marca, v.variante
+                        FROM variante_p vp
+                        JOIN productos p ON p.id_producto = vp.producto_vp
+                        LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+                        LEFT JOIN marca m ON m.id_marca = p.marca
+                        WHERE vp.state_vp = '1' AND p.estado = '1' AND p.es_canasta = 0
+                        ORDER BY p.nom_prod, vp.cantidad_vp");
+    while ($rp && $row = $rp->fetch_assoc()) {
+        $catalogo[] = [
+            'id_vp'     => (int)$row['id_vp'],
+            'nombre'    => trim($row['nom_prod'] . ' ' . $row['marca']),
+            'variante'  => $row['variante'] . ' (' . floatval($row['cantidad_vp']) . ')',
+            'precio'    => floatval($row['precio_vp']),
+            'costo'     => floatval($row['precioc_vp']),
+        ];
+    }
+
+    $rcat = $conn->query("SELECT id_categoria, nom_cat FROM categorias ORDER BY nom_cat");
+    while ($rcat && $c = $rcat->fetch_assoc()) {
+        $sel = stripos($c['nom_cat'], 'canasta') !== false ? ' selected' : '';
+        $categorias_l .= '<option value="' . (int)$c['id_categoria'] . '"' . $sel . '>' . h($c['nom_cat']) . '</option>';
+    }
+
+    $rm = $conn->query("SELECT m.*, p.nom_prod, u.usuario AS nom_usuario
+                        FROM canasta_movimientos m
+                        JOIN productos p ON p.id_producto = m.id_canasta
+                        LEFT JOIN usuarios u ON u.id_usuario = m.usuario
+                        ORDER BY m.id_mov DESC LIMIT 30");
+    while ($rm && $row = $rm->fetch_assoc()) $movs[] = $row;
+}
+?>
+<!DOCTYPE html>
+<html lang="es">
+<head>
+	<meta charset="UTF-8">
+	<title>Canastas</title>
+	<meta http-equiv="X-UA-Compatible" content="IE=edge">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<?php $v = '20261210'; ?>
+	<link rel="stylesheet" type="text/css" href="/assets/css/bootstrap.min.css">
+	<link rel="stylesheet" type="text/css" href="/assets/css/custom.css?v=<?= $v ?>">
+	<link rel="stylesheet" type="text/css" href="https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/7.0.5/sweetalert2.min.css">
+	<link rel="stylesheet" type="text/css" href="/assets/css/select2.min.css?v=<?= $v ?>">
+	<style>
+		.canasta-items { font-size: 12px; color: #666; margin: 4px 0 0; padding-left: 16px; }
+		.num { text-align: right; white-space: nowrap; }
+		.badge-stock { font-size: 15px; padding: 4px 10px; }
+		#receta td { vertical-align: middle; }
+		#receta input { width: 70px; }
+		.inactiva { opacity: .55; }
+	</style>
+</head>
+<body class="mobile dashboard">
+<div class="">
+	<nav class="navbar navbar-inverse navbar-fixed-top">
+		<div class="">
+			<div class="navbar-header">
+				<button type="button" class="navbar-toggle collapsed" data-toggle="collapse" data-target="#navbar" aria-expanded="false" aria-controls="navbar">
+					<span class="sr-only">Toggle navigation</span><span class="icon-bar"></span><span class="icon-bar"></span><span class="icon-bar"></span>
+				</button>
+				<a class="navbar-brand" href="#"><img class="img-responsive logo" src="/assets/img/harlec-sistema.png"></a>
+			</div>
+			<?php menu('3'); ?>
+		</div>
+		<div class="submenu">
+			<ul class="subtop-tabs">
+				<li><a href="agregar_producto.php">Registrar producto</a></li>
+				<li><a href="ver_productos.php">Listar productos</a></li>
+				<li><a href="categorias.php">Categorías</a></li>
+				<li><a href="variantes.php">Variantes</a></li>
+				<li class="active"><a href="canastas.php">Canastas</a></li>
+			</ul>
+		</div>
+	</nav>
+	<div class="kbg">
+		<div class="cuerpo">
+			<div class="titulo">
+				<div class="container-fluid"><div class="row">
+					<div class="col-xs-8"><h3>Canastas</h3></div>
+					<?php if ($es_admin && $migrada): ?>
+					<div class="col-xs-4 text-right"><button id="nueva" style="margin-top:6px" class="btn btn-success">+ Nueva canasta</button></div>
+					<?php endif; ?>
+				</div></div>
+			</div>
+			<div class="container-fluid">
+				<div class="panel panel-default pa"><div class="panel-body">
+				<?php if (!$migrada): ?>
+					<div class="alert alert-warning">Falta ejecutar <code>sql/add_canastas.sql</code> en la base de datos.</div>
+				<?php elseif (!$canastas): ?>
+					<p class="text-muted">Aún no hay canastas. Crea una con <b>+ Nueva canasta</b>, luego <b>Armar</b> las que tengas listas.</p>
+				<?php else: ?>
+					<table class="table table-hover">
+						<thead><tr>
+							<th>Canasta</th>
+							<th class="num">Precio</th>
+							<th class="num" title="Suma del precio de venta de los productos sueltos">Valor productos</th>
+							<th class="num">Costo</th>
+							<th class="num">Armadas</th>
+							<th class="num" title="Cuántas más se pueden armar con el stock actual">Se pueden armar</th>
+							<th></th>
+						</tr></thead>
+						<tbody>
+						<?php foreach ($canastas as $c): ?>
+							<tr class="<?= $c['estado'] == '1' ? '' : 'inactiva' ?>">
+								<td>
+									<b><?= h($c['nom_prod']) ?></b><?= $c['estado'] == '1' ? '' : ' <span class="label label-default">inactiva</span>' ?>
+									<ul class="canasta-items">
+									<?php foreach ($c['items'] as $it): ?>
+										<li><?= floatval($it['cantidad']) ?> × <?= h($it['nom_prod']) ?> <small>(<?= h($it['variante']) ?>)</small></li>
+									<?php endforeach; ?>
+									</ul>
+								</td>
+								<td class="num">S/ <?= number_format($c['precio'], 2) ?></td>
+								<td class="num">S/ <?= number_format($c['valor'], 2) ?></td>
+								<td class="num">S/ <?= number_format($c['costo'], 2) ?></td>
+								<td class="num"><span class="badge badge-stock"><?= floatval($c['stockp']) ?></span></td>
+								<td class="num"><?= $c['posibles'] === null ? '-' : $c['posibles'] ?></td>
+								<td class="text-right" style="white-space:nowrap">
+									<?php if ($c['estado'] == '1'): ?>
+									<button class="btn btn-sm btn-success armar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= (int)$c['posibles'] ?>">Armar</button>
+									<?php endif; ?>
+									<button class="btn btn-sm btn-warning desarmar" data-id="<?= $c['id_producto'] ?>" data-nombre="<?= h($c['nom_prod']) ?>" data-max="<?= floatval($c['stockp']) ?>" <?= $c['stockp'] > 0 ? '' : 'disabled' ?>>Desarmar</button>
+									<?php if ($es_admin): ?>
+									<button class="btn btn-sm btn-default editar" data-id="<?= $c['id_producto'] ?>">Editar</button>
+									<button class="btn btn-sm btn-link estado" data-id="<?= $c['id_producto'] ?>" data-estado="<?= $c['estado'] == '1' ? '0' : '1' ?>"><?= $c['estado'] == '1' ? 'Desactivar' : 'Activar' ?></button>
+									<?php endif; ?>
+								</td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endif; ?>
+
+				<?php if ($movs): ?>
+					<h4 style="margin-top:30px">Últimos armados / desarmados</h4>
+					<table class="table table-condensed">
+						<thead><tr><th>Fecha</th><th>Canasta</th><th>Movimiento</th><th class="num">Cantidad</th><th>Usuario</th></tr></thead>
+						<tbody>
+						<?php foreach ($movs as $m): ?>
+							<tr>
+								<td><?= h($m['fecha']) ?></td>
+								<td><?= h($m['nom_prod']) ?></td>
+								<td><?= $m['tipo'] === 'armar' ? '<span class="text-success">Armado</span>' : '<span class="text-warning">Desarmado</span>' ?></td>
+								<td class="num"><?= (int)$m['cantidad'] ?></td>
+								<td><?= h($m['nom_usuario']) ?></td>
+							</tr>
+						<?php endforeach; ?>
+						</tbody>
+					</table>
+				<?php endif; ?>
+				</div></div>
+			</div>
+		</div>
+
+		<?php if ($es_admin && $migrada): ?>
+		<div class="detalles">
+			<div class="titulo-n"><h3 id="form-titulo">Nueva canasta</h3></div>
+			<div class="container-fluid"><div class="row"><div class="col-xs-12">
+				<form id="form-canasta" onsubmit="return false">
+					<input type="hidden" id="c_id" value="0">
+					<div class="form-group">
+						<label for="c_nombre">Nombre</label>
+						<input class="form-control" id="c_nombre" style="text-transform:uppercase" placeholder="CANASTA NAVIDEÑA 120">
+					</div>
+					<div class="row">
+						<div class="col-xs-6 form-group">
+							<label for="c_precio">Precio de venta (S/)</label>
+							<input class="form-control" id="c_precio" type="number" step="0.01" min="0">
+						</div>
+						<div class="col-xs-6 form-group">
+							<label for="c_categoria">Categoría</label>
+							<select class="form-control" id="c_categoria"><?= $categorias_l ?></select>
+						</div>
+					</div>
+					<label>Productos que lleva</label>
+					<div style="display:flex;gap:6px;margin-bottom:8px">
+						<select id="c_producto" style="flex:1"><option value=""></option></select>
+						<button type="button" id="c_agregar" class="btn btn-primary">Agregar</button>
+					</div>
+					<table id="receta" class="table table-condensed">
+						<thead><tr><th>Producto</th><th>Cant.</th><th class="num">Precio</th><th class="num">Subtotal</th><th></th></tr></thead>
+						<tbody></tbody>
+						<tfoot>
+							<tr><td colspan="3" class="text-right">Valor de los productos sueltos</td><td class="num"><b id="r_valor">0.00</b></td><td></td></tr>
+							<tr><td colspan="3" class="text-right">Costo</td><td class="num" id="r_costo">0.00</td><td></td></tr>
+							<tr><td colspan="3" class="text-right">Ganancia con el precio de la canasta</td><td class="num" id="r_margen">-</td><td></td></tr>
+						</tfoot>
+					</table>
+					<div id="aviso-armadas" class="alert alert-info" style="display:none;font-size:12px"></div>
+					<div class="row">
+						<div class="col-xs-6"><button id="cancelar" class="btn btn-black btn-block" type="button">Cancelar</button></div>
+						<div class="col-xs-6"><button id="guardar" class="btn btn-success btn-block" type="button">Guardar</button></div>
+					</div>
+				</form>
+			</div></div></div>
+		</div>
+		<?php endif; ?>
+	</div>
+</div>
+
+<script src="https://ajax.googleapis.com/ajax/libs/jquery/3.3.1/jquery.min.js"></script>
+<script src="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/js/bootstrap.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/limonte-sweetalert2/7.0.5/sweetalert2.min.js"></script>
+<script src="/assets/js/select2.full.min.js?v=<?= $v ?>"></script>
+<script>
+$(function() {
+	var CATALOGO = <?= json_encode($catalogo, JSON_UNESCAPED_UNICODE) ?>;
+	var porVp = {};
+	CATALOGO.forEach(function(p) { porVp[p.id_vp] = p; });
+	function esc(s) { return $('<div>').text(s == null ? '' : s).html(); }
+	function api(data, ok) {
+		$.ajax({ type: 'POST', dataType: 'json', url: '/inc/canastas_api.php', data: data,
+			success: function(r) { if (r.respuesta) ok(r); else swal('Atención', r.mensaje, 'warning'); },
+			error: function() { swal('Error', 'No se pudo comunicar con el servidor.', 'error'); }
+		});
+	}
+
+	// ---------- Armar / desarmar ----------
+	function pedirCantidad(btn, accion) {
+		var nombre = $(btn).data('nombre'), max = parseFloat($(btn).data('max')) || 0;
+		var texto = accion === 'armar'
+			? 'Se descontarán sus productos del stock. Con el stock actual puedes armar hasta ' + max + '.'
+			: 'Los productos volverán al stock. Hay ' + max + ' armadas.';
+		swal({ title: (accion === 'armar' ? 'Armar ' : 'Desarmar ') + nombre, text: texto, input: 'number',
+		       inputValue: 1, inputAttributes: { min: 1, step: 1 }, showCancelButton: true,
+		       confirmButtonText: accion === 'armar' ? 'Armar' : 'Desarmar', cancelButtonText: 'Cancelar' })
+		.then(function(res) {
+			var n = parseInt(res && res.value, 10);
+			if (!n || n < 1) return;
+			api({ accion: accion, id: $(btn).data('id'), cantidad: n }, function(r) {
+				swal('Listo', r.mensaje, 'success').then(function() { location.reload(); });
+			});
+		});
+	}
+	$('.armar').on('click', function() { pedirCantidad(this, 'armar'); });
+	$('.desarmar').on('click', function() { pedirCantidad(this, 'desarmar'); });
+	$('.estado').on('click', function() {
+		api({ accion: 'estado', id: $(this).data('id'), estado: String($(this).data('estado')) }, function() { location.reload(); });
+	});
+
+	// ---------- Formulario de canasta ----------
+	if (!$('#form-canasta').length) return;
+
+	$('#c_producto').select2({
+		placeholder: 'Buscar producto...', width: '100%',
+		data: CATALOGO.map(function(p) { return { id: p.id_vp, text: p.nombre + ' — ' + p.variante + ' — S/ ' + p.precio.toFixed(2) }; })
+	});
+	$('#c_categoria').select2({ width: '100%' });
+
+	function filaReceta(id_vp, cantidad) {
+		var p = porVp[id_vp];
+		if (!p) return;
+		var existente = $('#receta tbody tr[data-vp="' + id_vp + '"]');
+		if (existente.length) {
+			var inp = existente.find('.r_cant');
+			inp.val((parseFloat(inp.val()) || 0) + cantidad);
+		} else {
+			$('#receta tbody').append('<tr data-vp="' + id_vp + '"><td>' + esc(p.nombre) + '<br><small class="text-muted">' + esc(p.variante) + '</small></td>' +
+				'<td><input type="number" class="form-control input-sm r_cant" min="0.001" step="any" value="' + cantidad + '"></td>' +
+				'<td class="num">' + p.precio.toFixed(2) + '</td><td class="num r_sub"></td>' +
+				'<td><button type="button" class="btn btn-xs btn-danger r_quitar">x</button></td></tr>');
+		}
+		recalcular();
+	}
+	function recalcular() {
+		var valor = 0, costo = 0;
+		$('#receta tbody tr').each(function() {
+			var p = porVp[$(this).data('vp')], c = parseFloat($(this).find('.r_cant').val()) || 0;
+			valor += c * p.precio; costo += c * p.costo;
+			$(this).find('.r_sub').text((c * p.precio).toFixed(2));
+		});
+		var precio = parseFloat($('#c_precio').val()) || 0;
+		$('#r_valor').text(valor.toFixed(2));
+		$('#r_costo').text(costo.toFixed(2));
+		$('#r_margen').text(precio > 0 ? (precio - costo).toFixed(2) : '-');
+	}
+	function limpiar() {
+		$('#c_id').val('0'); $('#c_nombre').val(''); $('#c_precio').val('');
+		$('#receta tbody').empty(); $('#aviso-armadas').hide();
+		$('#form-titulo').text('Nueva canasta'); recalcular();
+	}
+
+	$('#c_agregar').on('click', function() {
+		var vp = $('#c_producto').val();
+		if (!vp) return;
+		filaReceta(parseInt(vp, 10), 1);
+		$('#c_producto').val(null).trigger('change');
+	});
+	$('#receta').on('input change', '.r_cant', recalcular);
+	$('#receta').on('click', '.r_quitar', function() { $(this).closest('tr').remove(); recalcular(); });
+	$('#c_precio').on('input', recalcular);
+	$('#nueva, #cancelar').on('click', limpiar);
+
+	$('.editar').on('click', function() {
+		$.getJSON('/inc/canastas_api.php', { accion: 'detalle', id: $(this).data('id') }, function(r) {
+			if (!r.respuesta) { swal('Atención', r.mensaje, 'warning'); return; }
+			limpiar();
+			$('#form-titulo').text('Editar canasta');
+			$('#c_id').val(r.canasta.id); $('#c_nombre').val(r.canasta.nombre); $('#c_precio').val(r.canasta.precio);
+			$('#c_categoria').val(r.canasta.categoria).trigger('change');
+			r.items.forEach(function(it) {
+				if (!porVp[it.id_vp]) porVp[it.id_vp] = { nombre: it.nom_prod, variante: it.variante + ' (' + it.cantidad_vp + ')', precio: it.precio_vp, costo: it.precioc_vp };
+				filaReceta(it.id_vp, it.cantidad);
+			});
+			if (r.canasta.stock > 0) {
+				$('#aviso-armadas').text('Hay ' + r.canasta.stock + ' canasta(s) armadas: puedes cambiar nombre y precio, pero para cambiar sus productos primero desármalas.').show();
+			}
+			$('html, body').animate({ scrollTop: $('.detalles').offset().top - 80 }, 200);
+		});
+	});
+
+	$('#guardar').on('click', function() {
+		var items = [];
+		$('#receta tbody tr').each(function() {
+			items.push({ id_vp: $(this).data('vp'), cantidad: parseFloat($(this).find('.r_cant').val()) || 0 });
+		});
+		var btn = $(this).prop('disabled', true);
+		$.ajax({ type: 'POST', dataType: 'json', url: '/inc/canastas_api.php',
+			data: { accion: 'guardar', id: $('#c_id').val(), nombre: $('#c_nombre').val(), precio: $('#c_precio').val(),
+			        categoria: $('#c_categoria').val(), items: JSON.stringify(items) },
+			success: function(r) {
+				btn.prop('disabled', false);
+				if (r.respuesta) swal('Listo', r.mensaje, 'success').then(function() { location.reload(); });
+				else swal('Atención', r.mensaje, 'warning');
+			},
+			error: function() { btn.prop('disabled', false); swal('Error', 'No se pudo comunicar con el servidor.', 'error'); }
+		});
+	});
+});
+</script>
+</body>
+</html>

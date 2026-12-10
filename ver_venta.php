@@ -18,6 +18,21 @@ if ($ventas_list1['estado']=='1') {
 } 
 
 
+// Cambios hechos a canastas en esta venta (quitado / agregado), agrupados por línea de detalle
+$cambios_canasta = array();
+try {
+	$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+	$cn->set_charset('utf8');
+	$rcc = $cn->query("SELECT d.id_detalle, d.tipo, d.cantidad, p.nom_prod, v.variante
+	                   FROM detalle_venta_canasta d
+	                   JOIN productos p ON p.id_producto = d.id_producto
+	                   LEFT JOIN variante_p vp ON vp.id_vp = d.id_vp
+	                   LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+	                   WHERE d.id_venta = " . intval($id) . " ORDER BY d.tipo DESC, d.id");
+	while ($rcc && $c = $rcc->fetch_assoc()) $cambios_canasta[$c['id_detalle']][] = $c;
+	$cn->close();
+} catch (Throwable $e) { /* tablas de canastas aún no creadas */ }
+
 $datos = '';
 $i = 1;
 $tot = 0;
@@ -25,9 +40,19 @@ foreach ($ventas_list as $value) {
 
 	$tot = $tot + $value['total'];
 
-	$datos .='<tr> 
-    			<th scope="row">'.$i.'</th> 
-    			<td>'.$value['nom_prod'].'</td> 
+	$nota_canasta = '';
+	if (!empty($cambios_canasta[$value['id_detalle']])) {
+		$nota_canasta = '<br><small>';
+		foreach ($cambios_canasta[$value['id_detalle']] as $c) {
+			$nota_canasta .= ($c['tipo'] == 'quita' ? '<span class="text-danger">− ' : '<span class="text-success">+ ')
+				. floatval($c['cantidad']) . ' ' . htmlspecialchars($c['nom_prod'] . ' (' . $c['variante'] . ')') . '</span><br>';
+		}
+		$nota_canasta .= '</small>';
+	}
+
+	$datos .='<tr>
+    			<th scope="row">'.$i.'</th>
+    			<td>'.$value['nom_prod'].$nota_canasta.'</td>
     			<td>'.$value['cantidad'].'</td>
     			<td>'.$value['precio'].'</td> 
     			<td>'.$value['total'].'</td>

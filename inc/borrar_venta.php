@@ -53,20 +53,24 @@ if ($id > 0) {
         // inc/registrar_venta.php al descontarlo (actualiza productos.stockp, que es el
         // contador real que usan tablet.php/venta.php), solo que sumando en vez de restando.
         $motivo_original = $conn->real_escape_string('v-' . $id);
-        $rs = $conn->query("SELECT producto, egreso, fv FROM stock WHERE motivo = '$motivo_original'");
+        // También hay ingresos con ese motivo: productos quitados de una canasta al venderla
+        // (volvieron al stock), que al anular se vuelven a descontar.
+        $rs = $conn->query("SELECT producto, egreso, ingreso, fv FROM stock WHERE motivo = '$motivo_original'");
         while ($srow = $rs->fetch_assoc()) {
             $pid  = (int)$srow['producto'];
-            $cant = (float)$srow['egreso'];
+            $cant = round((float)$srow['egreso'] - (float)$srow['ingreso'], 3);
             $fv   = $conn->real_escape_string($srow['fv'] ?? '');
-            if ($pid <= 0 || $cant <= 0) continue;
+            if ($pid <= 0 || $cant == 0) continue;
 
-            $conn->query("UPDATE productos SET stockp = ROUND(stockp + $cant, 3) WHERE id_producto = $pid");
+            $conn->query("UPDATE productos SET stockp = ROUND(stockp + ($cant), 3) WHERE id_producto = $pid");
             $rsp      = $conn->query("SELECT stockp FROM productos WHERE id_producto = $pid");
             $stocktot = round(floatval($rsp->fetch_assoc()['stockp']), 3);
 
             $motivo_reverso = $conn->real_escape_string('EV-' . $id);
-            $conn->query("INSERT INTO stock (producto, ingreso, motivo, stock, fv, stockt, fecha, estado)
-                          VALUES ($pid, $cant, '$motivo_reverso', $stocktot, '$fv', $stocktot, '$fecha', '0')");
+            $col = $cant > 0 ? 'ingreso' : 'egreso';
+            $abs = abs($cant);
+            $conn->query("INSERT INTO stock (producto, $col, motivo, stock, fv, stockt, fecha, estado)
+                          VALUES ($pid, $abs, '$motivo_reverso', $stocktot, '$fv', $stocktot, '$fecha', '0')");
         }
 
         $conn->query("UPDATE ventas SET estado = '2' WHERE id_venta = $id");

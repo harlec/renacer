@@ -32,11 +32,62 @@ if (isset($_POST) && !empty($_POST)) {
         $conn->begin_transaction();
 
         try {
-            // PRE-VALIDACIÓN: bloquear filas y verificar stock antes de tocar nada
+            // Canastas modificadas al vender (ver sql/add_canastas.sql): canasta_mods[i] es un JSON
+            // {quita:[{id_item, cantidad}], agrega:[{id_vp, cantidad}]} por canasta. Se resuelve
+            // contra la BD (no se confía en nombres ni precios del navegador).
+            $mods_post = $_POST['canasta_mods'] ?? [];
+            $mods = [];
+            for ($i = 0; $i < count($id_p); $i++) {
+                $raw = trim($mods_post[$i] ?? '');
+                if ($raw === '') continue;
+                $m = json_decode($raw, true);
+                if (!is_array($m) || (empty($m['quita']) && empty($m['agrega']))) continue;
+                $pid = intval($id_p[$i]);
+                $rc  = $conn->query("SELECT nom_prod FROM productos WHERE id_producto = $pid AND es_canasta = 1");
+                if (!$rc || !$rc->fetch_assoc()) throw new Exception("Se enviaron cambios de canasta para un producto que no es canasta (ID: $pid).");
+                $lin = ['quita' => [], 'agrega' => []];
+                foreach (($m['quita'] ?? []) as $q) {
+                    $iid = intval($q['id_item'] ?? 0);
+                    $qc  = round(floatval($q['cantidad'] ?? 0), 3);
+                    if ($iid <= 0 || $qc <= 0) continue;
+                    $ri = $conn->query("SELECT ci.id_producto, ci.id_vp, ci.cantidad, vp.cantidad_vp, vp.precio_vp
+                                        FROM canasta_items ci JOIN variante_p vp ON vp.id_vp = ci.id_vp
+                                        WHERE ci.id_item = $iid AND ci.id_canasta = $pid");
+                    $it = $ri ? $ri->fetch_assoc() : null;
+                    if (!$it) throw new Exception('Uno de los productos quitados ya no pertenece a la canasta. Vuelve a abrir la canasta.');
+                    $qc = min($qc, floatval($it['cantidad']));
+                    $lin['quita'][] = ['id_producto' => intval($it['id_producto']), 'id_vp' => intval($it['id_vp']), 'cantidad' => $qc,
+                                       'base' => $qc * (floatval($it['cantidad_vp']) ?: 1), 'precio' => floatval($it['precio_vp'])];
+                }
+                foreach (($m['agrega'] ?? []) as $a) {
+                    $ivp = intval($a['id_vp'] ?? 0);
+                    $ac  = round(floatval($a['cantidad'] ?? 0), 3);
+                    if ($ivp <= 0 || $ac <= 0) continue;
+                    $rv = $conn->query("SELECT vp.producto_vp, vp.cantidad_vp, vp.precio_vp, p.es_canasta
+                                        FROM variante_p vp JOIN productos p ON p.id_producto = vp.producto_vp
+                                        WHERE vp.id_vp = $ivp");
+                    $vp = $rv ? $rv->fetch_assoc() : null;
+                    if (!$vp || $vp['es_canasta'] == 1) throw new Exception('Uno de los productos agregados a la canasta no es válido.');
+                    $lin['agrega'][] = ['id_producto' => intval($vp['producto_vp']), 'id_vp' => $ivp, 'cantidad' => $ac,
+                                        'base' => $ac * (floatval($vp['cantidad_vp']) ?: 1), 'precio' => floatval($vp['precio_vp'])];
+                }
+                if ($lin['quita'] || $lin['agrega']) $mods[$i] = $lin;
+            }
+
+            // PRE-VALIDACIÓN: bloquear filas y verificar stock antes de tocar nada.
+            // Se suma lo que pide cada producto en toda la venta (líneas + lo agregado a canastas).
+            $demanda = [];
             for ($i = 0; $i < count($id_p); $i++) {
                 $pid  = intval($id_p[$i]);
                 $cant = floatval($cantidad[$i]);
                 if ($cant <= 0) continue;
+                $demanda[$pid] = ($demanda[$pid] ?? 0) + $cant;
+                foreach (($mods[$i]['agrega'] ?? []) as $a) {
+                    $demanda[$a['id_producto']] = ($demanda[$a['id_producto']] ?? 0) + $a['base'] * $cant;
+                }
+            }
+            foreach ($demanda as $pid => $cant) {
+                $cant = round($cant, 3);
                 $r   = $conn->query("SELECT stockp, nom_prod FROM productos WHERE id_producto = $pid FOR UPDATE");
                 $row = $r ? $r->fetch_assoc() : null;
                 if (!$row || floatval($row['stockp']) < $cant) {
@@ -131,6 +182,7 @@ if (isset($_POST) && !empty($_POST)) {
                 // Detalle venta
                 $conn->query("INSERT INTO detalle_ventas (venta, producto, id_vp, cantidad, precio, total, estado)
                               VALUES ($venta_id, $pid, $ivp, $cant, $prec, $tot, '0')");
+                $id_detalle = $conn->insert_id;
 
                 // Descontar stock atómicamente y leer resultado
                 $conn->query("UPDATE productos SET stockp = ROUND(stockp - $cant, 3) WHERE id_producto = $pid");
@@ -140,6 +192,26 @@ if (isset($_POST) && !empty($_POST)) {
                 // Registrar movimiento
                 $conn->query("INSERT INTO stock (producto, egreso, motivo, stock, fv, stockt, fecha, estado)
                               VALUES ($pid, $cant, '$motivo', $stocktot, '', $stocktot, '$fecha_safe', '0')");
+
+                // Cambios a la canasta: lo quitado vuelve al stock (ingreso) y lo agregado se
+                // descuenta (egreso), con el mismo motivo 'v-<id>' para que borrar_venta.php los revierta.
+                if (isset($mods[$i]) && $cant > 0) {
+                    foreach (['quita' => 1, 'agrega' => -1] as $tipo => $signo) {
+                        foreach ($mods[$i][$tipo] as $mc) {
+                            $mpid  = $mc['id_producto'];
+                            $delta = round($signo * $mc['base'] * $cant, 3);
+                            $col   = $signo > 0 ? 'ingreso' : 'egreso';
+                            $abs   = abs($delta);
+                            $conn->query("UPDATE productos SET stockp = ROUND(stockp + ($delta), 3) WHERE id_producto = $mpid");
+                            $rs2 = $conn->query("SELECT stockp FROM productos WHERE id_producto = $mpid");
+                            $st2 = round(floatval($rs2->fetch_assoc()['stockp']), 3);
+                            $conn->query("INSERT INTO stock (producto, $col, motivo, stock, fv, stockt, fecha, estado)
+                                          VALUES ($mpid, $abs, '$motivo', $st2, '', $st2, '$fecha_safe', '0')");
+                            $conn->query("INSERT INTO detalle_venta_canasta (id_venta, id_detalle, id_canasta, tipo, id_producto, id_vp, cantidad, precio)
+                                          VALUES ($venta_id, $id_detalle, $pid, '$tipo', $mpid, {$mc['id_vp']}, {$mc['cantidad']}, {$mc['precio']})");
+                        }
+                    }
+                }
             }
 
             // Consumo de abarrotes de un empleado: se registra como movimiento pendiente
