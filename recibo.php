@@ -170,7 +170,7 @@ $facturan = 0;
 								<td style="text-align: right; font-weight:bold;"  >'.number_format($key["total"],2,'.',',').'</td>
 							</tr>';
 		if (!empty($contenido_canasta[$key['id_detalle']])) {
-			$mostrar_de_venta .= '<tr><td colspan="2" style="font-size:8px; padding-left:8px; padding-bottom:4px;">CONTIENE:<br>';
+			$mostrar_de_venta .= '<tr><td colspan="2" style="font-size:10px; padding-left:8px; padding-bottom:4px;"><b>CONTIENE:</b><br>';
 			foreach ($contenido_canasta[$key['id_detalle']] as $c) {
 				$mostrar_de_venta .= '&nbsp;- ' . floatval($c[0]) . ' x ' . htmlspecialchars($c[1]) . '<br>';
 			}
