@@ -36,7 +36,9 @@ try {
 $datos = '';
 $i = 1;
 $tot = 0;
+$tiene_canasta = false;
 foreach ($ventas_list as $value) {
+	if (!empty($value['es_canasta'])) $tiene_canasta = true;
 
 	$tot = $tot + $value['total'];
 
@@ -141,6 +143,9 @@ foreach ($ventas_list as $value) {
 											    <center>
 											    	
 												    <a target="_blank" class="btn btn-primary btn-lg <?php echo $ocultar;?>" href="recibo.php?id=<?php echo $id; ?>">Recibo</a>
+												    <?php if ($tiene_canasta): ?>
+												    <a target="_blank" class="btn btn-warning btn-lg <?php echo $ocultar;?>" href="recibo.php?id=<?php echo $id; ?>&canasta=1">Recibo canasta</a>
+												    <?php endif; ?>
 												    <button type="button" class="btn btn-success btn-lg <?php echo $ocultar;?>" id="btn-ver-factura" data-href="factura.php?ids=<?php echo $id; ?>"><i class="fas fa-file-invoice-dollar"></i> Factura</button>
 												    <button type="button" class="btn btn-danger btn-lg <?php echo $ocultar;?>" id="btn-ver-boleta" data-href="boleta.php?ids=<?php echo $id; ?>"><i class="fab fa-bitcoin"></i> Boleta</button>
 												</center>

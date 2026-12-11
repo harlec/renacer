@@ -47,6 +47,51 @@ $facturan = 0;
 		$tipo = 'Credito';
 	}
 
+	// Detalle de canastas (recibo.php?id=X&canasta=1): debajo de cada canasta se lista lo que
+	// realmente lleva = receta - lo quitado + lo agregado en esta venta, por la cantidad vendida.
+	$con_canasta = !empty($_GET['canasta']);
+	$contenido_canasta = array(); // [id_detalle] => [[cantidad, nombre], ...]
+	if ($con_canasta) {
+		try {
+			$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+			$cn->set_charset('utf8');
+			foreach ($ventas_list as $key) {
+				if (empty($key['es_canasta'])) continue;
+				$id_det = intval($key['id_detalle']);
+				$n = floatval($key['cantidad']); // canastas vendidas en la línea
+				$lineas = array(); // id_vp => [cantidad por canasta, nombre]
+				$rr = $cn->query("SELECT ci.id_vp, ci.cantidad, p.nom_prod, v.variante
+				                  FROM canasta_items ci
+				                  JOIN productos p ON p.id_producto = ci.id_producto
+				                  LEFT JOIN variante_p vp ON vp.id_vp = ci.id_vp
+				                  LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+				                  WHERE ci.id_canasta = " . intval($key['producto']) . " ORDER BY ci.id_item");
+				while ($rr && $it = $rr->fetch_assoc()) {
+					$vp = intval($it['id_vp']);
+					if (!isset($lineas[$vp])) $lineas[$vp] = array(0, $it['nom_prod'] . ($it['variante'] ? ' (' . $it['variante'] . ')' : ''));
+					$lineas[$vp][0] += floatval($it['cantidad']);
+				}
+				$rm = $cn->query("SELECT d.tipo, d.id_vp, d.cantidad, p.nom_prod, v.variante
+				                  FROM detalle_venta_canasta d
+				                  JOIN productos p ON p.id_producto = d.id_producto
+				                  LEFT JOIN variante_p vp ON vp.id_vp = d.id_vp
+				                  LEFT JOIN variantes v ON v.id_variante = vp.variante_vp
+				                  WHERE d.id_detalle = $id_det ORDER BY d.id");
+				while ($rm && $m = $rm->fetch_assoc()) {
+					$vp = intval($m['id_vp']);
+					if (!isset($lineas[$vp])) $lineas[$vp] = array(0, $m['nom_prod'] . ($m['variante'] ? ' (' . $m['variante'] . ')' : ''));
+					$lineas[$vp][0] += ($m['tipo'] == 'quita' ? -1 : 1) * floatval($m['cantidad']);
+				}
+				foreach ($lineas as $l) {
+					$cant = round($l[0] * $n, 3);
+					if ($cant > 0) $contenido_canasta[$id_det][] = array($cant, $l[1]);
+				}
+			}
+			$cn->close();
+		} catch (Throwable $e) { /* tablas de canastas aún no creadas */ }
+	}
+
+	$mostrar_de_venta = '';
 	$i=1;
 	$tot = 0;
 	foreach ($ventas_list as $key ) {
@@ -124,6 +169,13 @@ $facturan = 0;
 								<td style="font-weight:bold; font-size:11px;"> '.$mostrar_f.$key['nom_prod'].'</td>
 								<td style="text-align: right; font-weight:bold;"  >'.number_format($key["total"],2,'.',',').'</td>
 							</tr>';
+		if (!empty($contenido_canasta[$key['id_detalle']])) {
+			$mostrar_de_venta .= '<tr><td colspan="2" style="font-size:8px; padding-left:8px; padding-bottom:4px;">CONTIENE:<br>';
+			foreach ($contenido_canasta[$key['id_detalle']] as $c) {
+				$mostrar_de_venta .= '&nbsp;- ' . floatval($c[0]) . ' x ' . htmlspecialchars($c[1]) . '<br>';
+			}
+			$mostrar_de_venta .= '</td></tr>';
+		}
 		$i++;
 	}
 
