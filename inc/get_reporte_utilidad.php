@@ -55,7 +55,11 @@ if (($_GET['vista'] ?? '') === 'detalle') {
         $cant = (float)$x['cantidad']; $venta = (float)$x['venta'];
         $cvp = (float)$x['cantidad_vp']; $pcvp = (float)$x['precioc_vp'];
         if ($pcvp > 0)                                { $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp; $marca = ''; }
-        elseif (isset($cc[$x['id_producto']]))        { $costo = $cant * $cc[$x['id_producto']];        $marca = ' *'; }
+        elseif (isset($cc[$x['id_producto']]))        {
+            $costo = $cant * $cc[$x['id_producto']]; $marca = ' *';
+            // Estimado absurdo (compra registrada en otra unidad, etc.): no se usa.
+            if ($venta > 0 && $costo > $venta * 1.5) { $costo = 0; $marca = ' **'; }
+        }
         else                                          { $costo = 0;                                     $marca = ' **'; }
         $nombre = strtoupper($x['producto'] ?: 'PRODUCTO #' . $x['id_producto']);
         if ($x['variante']) $nombre .= ' - ' . strtoupper($x['variante']);
@@ -149,7 +153,7 @@ $sql = "
            dv.producto AS id_producto, dv.id_vp,
            p.nom_prod AS producto, va.variante AS variante,
            dv.cantidad AS cantidad, dv.total AS venta,
-           vp.id_vp AS vp_existe, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
+           vp.id_vp AS vp_existe, p.id_producto AS p_existe, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
@@ -178,6 +182,7 @@ if ($result) {
         $venta = (float)$row['venta'];
         $cvp = (float)$row['cantidad_vp'];
         $pcvp = (float)$row['precioc_vp'];
+        $incons = false;
 
         if ($pcvp > 0) {
             $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp;
@@ -185,6 +190,8 @@ if ($result) {
         } elseif (isset($costo_compra[$row['id_producto']])) {
             $costo = $cant * $costo_compra[$row['id_producto']];
             $nivel = 1;
+            // Estimado absurdo (compra registrada en otra unidad, producto borrado...): se descarta.
+            if ($venta > 0 && $costo > $venta * 1.5) { $costo = 0; $nivel = 2; $incons = true; }
         } else {
             $costo = 0;
             $nivel = 2;
@@ -201,8 +208,10 @@ if ($result) {
             $por_var[$k] = ['n' => $nombre, 'u' => 0, 'v' => 0, 'c' => 0, 'nivel' => $nivel,
                             'cvp' => $cvp, 'pvp' => (float)$row['precio_vp'], 'pcvp' => $pcvp,
                             'vp_ok' => $row['vp_existe'] !== null, 'id_vp' => (int)$row['id_vp'],
-                            'id_producto' => (int)$row['id_producto']];
+                            'id_producto' => (int)$row['id_producto'], 'incons' => false,
+                            'p_ok' => $row['p_existe'] !== null];
         }
+        if ($incons) $por_var[$k]['incons'] = true;
         $por_var[$k]['u'] += $cant; $por_var[$k]['v'] += $venta; $por_var[$k]['c'] += $costo;
 
         $iv = $row['id_venta'];
@@ -246,7 +255,9 @@ foreach ($por_var as $pv) {
         if ($pv['id_vp'] == 0)          $dx[] = 'Línea sin variante (id_vp vacío)';
         elseif (!$pv['vp_ok'])          $dx[] = 'La variante de la línea ya no existe';
         elseif ($pv['pcvp'] <= 0)       $dx[] = 'Variante SIN precio de compra';
-        if ($pv['nivel'] == 2)          $dx[] = 'Sin compras registradas: costo 0';
+        if (!$pv['p_ok'])               array_unshift($dx, 'Producto ELIMINADO (ya no existe en productos)');
+        if ($pv['incons'])              $dx[] = 'Costo de la última compra inconsistente (¿compra en otra unidad?): se contó 0';
+        elseif ($pv['nivel'] == 2)      $dx[] = 'Sin compras registradas: costo 0';
         if ($pv['nivel'] < 2 && $util < 0) $dx[] = 'Se vende bajo el costo';
         // Coherencia: precio de venta por unidad base cobrado vs el de la variante.
         $pbase_real = $u > 0 ? $pv['v'] / $u : 0;
