@@ -59,6 +59,7 @@ foreach ($categorias_list as $cat) {
                 <li><a href="reportes.php">Reporte Stock</a></li>
                 <li><a href="reportes_vd.php">Ventas diarias</a></li>
                 <li><a href="reporte_ventas.php">Reporte ventas</a></li>
+                <li><a href="reporte_utilidad.php">Utilidad por ventas</a></li>
                 <li><a href="reporte_compras.php">Reporte compras</a></li>
                 <li><a href="reporte_kardex.php">Reporte Kardex</a></li>
                 <li class="active"><a href="reporte_mv.php">Ventas por categoría</a></li>

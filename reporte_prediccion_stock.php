@@ -94,6 +94,7 @@ foreach ($prediccion_data['sin_movimiento'] as $prod) {
                 <li>
                     <a href="reporte_ventas.php">Reporte ventas</a>
                 </li>
+                <li><a href="reporte_utilidad.php">Utilidad por ventas</a></li>
                 <li>
                     <a href="reporte_compras.php">Reporte compras</a>
                 </li>

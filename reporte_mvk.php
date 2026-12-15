@@ -104,6 +104,7 @@ $producto = $_POST['producto'];
 	      		<li >
 	      			<a href="reporte_ventas.php">Reporte ventas</a>
 	      		</li>
+	      		<li><a href="reporte_utilidad.php">Utilidad por ventas</a></li>
 	      		<li >
 	      			<a href="reporte_compras.php">Reporte compras</a>
 	      		</li>
