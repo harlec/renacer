@@ -123,7 +123,7 @@ $hoy = date('Y-m-d');
                                                     <div class="resumen-card total">
                                                         <div class="rc-label">Utilidad</div>
                                                         <div class="rc-valor" id="resUtilidad">S/ 0.00</div>
-                                                        <div class="rc-sub" id="resProductos">0 productos</div>
+                                                        <div class="rc-sub" id="resProductos">0 ventas</div>
                                                     </div>
                                                     <div class="resumen-card">
                                                         <div class="rc-label">Margen</div>
@@ -136,20 +136,29 @@ $hoy = date('Y-m-d');
                                                     </div>
                                                 </div>
 
-                                                <table id="datos" class="table" style="width:100%">
-                                                    <thead>
-                                                        <tr>
-                                                            <th>Producto / Variante</th>
-                                                            <th>Unidades</th>
-                                                            <th>Venta (S/)</th>
-                                                            <th>Costo (S/)</th>
-                                                            <th>Utilidad (S/)</th>
-                                                            <th>Margen</th>
-                                                            <th>Util. x unidad</th>
-                                                        </tr>
-                                                    </thead>
-                                                    <tbody></tbody>
-                                                </table>
+                                                <ul class="nav nav-tabs" id="vistaTabs" style="margin-bottom:14px">
+                                                    <li class="active"><a href="#" data-vista="ventas">Por venta</a></li>
+                                                    <li><a href="#" data-vista="productos">Por producto / variante</a></li>
+                                                </ul>
+                                                <div id="wrapVentas">
+                                                    <p style="color:#888;font-size:12px">Haz clic en <b>+</b> para ver el detalle de cada venta.</p>
+                                                    <table id="datosVentas" class="table" style="width:100%">
+                                                        <thead><tr>
+                                                            <th></th><th>N°</th><th>Fecha</th><th>Cliente</th>
+                                                            <th>Venta (S/)</th><th>Costo (S/)</th><th>Utilidad (S/)</th><th>Margen</th>
+                                                        </tr></thead>
+                                                        <tbody></tbody>
+                                                    </table>
+                                                </div>
+                                                <div id="wrapProductos" style="display:none">
+                                                    <table id="datos" class="table" style="width:100%">
+                                                        <thead><tr>
+                                                            <th>Producto / Variante</th><th>Cantidad</th><th>Venta (S/)</th>
+                                                            <th>Costo (S/)</th><th>Utilidad (S/)</th><th>Margen</th><th>Util. x unidad</th>
+                                                        </tr></thead>
+                                                        <tbody></tbody>
+                                                    </table>
+                                                </div>
                                                 <br><br>
                                             </div>
                                         </div>
@@ -220,26 +229,34 @@ $hoy = date('Y-m-d');
             $('#resTop').text(r.top || '-');
         }
 
-        var tabla = $('#datos').DataTable({
+        var vista = 'ventas';
+        function params(d) {
+            d.periodo = $('#periodoSelect').val();
+            d.desde = $('#fDesde').val();
+            d.hasta = $('#fHasta').val();
+        }
+        function onData(json) {
+            renderResumen(json.resumen);
+            if (json.resumen) {
+                $('#resProductos').text((json.resumen.ventas_n || 0) + ' ventas · ' + (json.resumen.productos || 0) + ' productos');
+            }
+            $('#periodoTexto').text(json.ok ? 'Del ' + json.desde + ' al ' + json.hasta : '');
+            return json.ok ? json.data : [];
+        }
+        var btns = [
+            { extend: 'excel', title: 'Utilidad por ventas', exportOptions: { columns: ':not(:first-child)' } },
+            { extend: 'pdf', title: 'Utilidad por ventas', orientation: 'landscape', exportOptions: { columns: ':not(:first-child)' } }
+        ];
+
+        var tablaProd = $('#datos').DataTable({
             dom: 'Bfrtip',
             order: [[4, 'desc']],
             pageLength: 50,
-            ajax: {
-                url: 'inc/get_reporte_utilidad.php',
-                data: function (d) {
-                    d.periodo = $('#periodoSelect').val();
-                    d.desde = $('#fDesde').val();
-                    d.hasta = $('#fHasta').val();
-                },
-                dataSrc: function (json) {
-                    renderResumen(json.resumen);
-                    $('#periodoTexto').text(json.ok ? 'Del ' + json.desde + ' al ' + json.hasta : '');
-                    return json.ok ? json.data : [];
-                }
-            },
+            deferLoading: 0,
+            ajax: { url: 'inc/get_reporte_utilidad.php', data: function (d) { params(d); d.vista = 'productos'; }, dataSrc: onData },
             columns: [
                 { title: 'Producto / Variante' },
-                { title: 'Unidades', render: renderNum },
+                { title: 'Cantidad', render: renderNum },
                 { title: 'Venta (S/)', render: renderNum },
                 { title: 'Costo (S/)', render: renderNum },
                 { title: 'Utilidad (S/)', render: renderUtil },
@@ -247,17 +264,65 @@ $hoy = date('Y-m-d');
                 { title: 'Util. x unidad', render: renderNum }
             ],
             buttons: [
-                { extend: 'excel', title: 'Utilidad por ventas' },
-                { extend: 'pdf', title: 'Utilidad por ventas', orientation: 'landscape' }
+                { extend: 'excel', title: 'Utilidad por producto' },
+                { extend: 'pdf', title: 'Utilidad por producto', orientation: 'landscape' }
             ]
+        });
+
+        function detalleHtml(lineas) {
+            var h = '<table class="table table-condensed" style="margin:0 0 0 40px;width:95%;background:#fafafa">' +
+                '<thead><tr><th>Producto / Variante</th><th>Cant.</th><th>Venta</th><th>Costo</th><th>Utilidad</th><th>Margen</th></tr></thead><tbody>';
+            (lineas || []).forEach(function (l) {
+                h += '<tr><td>' + $('<div>').text(l[0]).html() + '</td><td>' + fmt(l[1]) + '</td><td>' + fmt(l[2]) +
+                     '</td><td>' + fmt(l[3]) + '</td><td>' + renderUtil(l[4], 'display') + '</td><td>' + (parseFloat(l[5]) || 0).toFixed(1) + '%</td></tr>';
+            });
+            return h + '</tbody></table>';
+        }
+
+        var tablaVentas = $('#datosVentas').DataTable({
+            dom: 'Bfrtip',
+            order: [[2, 'desc']],
+            pageLength: 50,
+            ajax: { url: 'inc/get_reporte_utilidad.php', data: function (d) { params(d); d.vista = 'ventas'; }, dataSrc: onData },
+            columns: [
+                { data: null, orderable: false, defaultContent: '<a href="#" class="det-toggle" style="font-weight:800;font-size:16px;text-decoration:none">+</a>' },
+                { data: 0, title: 'N°' },
+                { data: 1, title: 'Fecha' },
+                { data: 2, title: 'Cliente' },
+                { data: 3, render: renderNum },
+                { data: 4, render: renderNum },
+                { data: 5, render: renderUtil },
+                { data: 6, render: renderPct }
+            ],
+            buttons: btns
+        });
+
+        $('#datosVentas tbody').on('click', 'a.det-toggle', function (e) {
+            e.preventDefault();
+            var tr = $(this).closest('tr'), row = tablaVentas.row(tr);
+            if (row.child.isShown()) { row.child.hide(); $(this).text('+'); }
+            else { row.child(detalleHtml(row.data()[7])).show(); $(this).text('−'); }
+        });
+
+        function recargar() {
+            if (vista === 'ventas') tablaVentas.ajax.reload(); else tablaProd.ajax.reload();
+        }
+
+        $('#vistaTabs a').on('click', function (e) {
+            e.preventDefault();
+            vista = $(this).data('vista');
+            $('#vistaTabs li').removeClass('active'); $(this).parent().addClass('active');
+            $('#wrapVentas').toggle(vista === 'ventas');
+            $('#wrapProductos').toggle(vista === 'productos');
+            recargar();
         });
 
         $('#periodoSelect').on('change', function () {
             var esRango = $(this).val() === 'rango';
             $('.rango-f').toggle(esRango);
-            if (!esRango) tabla.ajax.reload();
+            if (!esRango) recargar();
         });
-        $('#btnAplicar').on('click', function () { tabla.ajax.reload(); });
+        $('#btnAplicar').on('click', recargar);
     });
     </script>
 </body>
