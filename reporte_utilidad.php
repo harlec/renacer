@@ -342,7 +342,13 @@ $hoy = date('Y-m-d');
             e.preventDefault();
             var tr = $(this).closest('tr'), row = tablaVentas.row(tr);
             if (row.child.isShown()) { row.child.hide(); $(this).text('+'); }
-            else { row.child(detalleHtml(row.data()[7])).show(); $(this).text('−'); }
+            else {
+                var link = $(this); link.text('…');
+                row.child('<div style="padding:8px 40px;color:#888">Cargando detalle…</div>').show();
+                $.getJSON('inc/get_reporte_utilidad.php', { vista: 'detalle', venta: row.data()[0] })
+                    .done(function (j) { row.child(detalleHtml(j.lineas)).show(); link.text('−'); })
+                    .fail(function () { row.child('<div style="padding:8px 40px;color:#c0392b">No se pudo cargar el detalle.</div>').show(); link.text('−'); });
+            }
         });
 
         function recargar() {

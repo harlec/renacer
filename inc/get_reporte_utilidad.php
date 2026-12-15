@@ -1,5 +1,7 @@
 <?php
 ob_start();
+@ini_set('memory_limit', '512M');
+@set_time_limit(120);
 ini_set('display_errors', '0');
 error_reporting(0);
 session_start();
@@ -18,6 +20,49 @@ $conn->set_charset('utf8');
 
 if ($conn->connect_error) {
     echo json_encode($vacio);
+    exit;
+}
+
+// Detalle de UNA venta (se pide al hacer clic en "+": así el listado no arrastra todas las líneas).
+if (($_GET['vista'] ?? '') === 'detalle') {
+    $idv = (int)($_GET['venta'] ?? 0);
+    $lineas = [];
+    $rows = [];
+    $ids = [];
+    $r = $conn->query("
+        SELECT dv.producto AS id_producto, p.nom_prod AS producto, va.variante AS variante,
+               dv.cantidad, dv.total AS venta, vp.cantidad_vp, vp.precioc_vp
+        FROM detalle_ventas dv
+        LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
+        LEFT JOIN variantes va ON va.id_variante = vp.variante_vp
+        LEFT JOIN productos p ON p.id_producto = dv.producto
+        WHERE dv.venta = $idv
+    ");
+    while ($r && $x = $r->fetch_assoc()) { $rows[] = $x; $ids[(int)$x['id_producto']] = true; }
+    $cc = [];
+    if ($ids) {
+        $in = implode(',', array_keys($ids));
+        $rcomp = $conn->query("
+            SELECT dc.producto, dc.total, dc.flete, dc.cantidad
+            FROM detalle_compras dc JOIN compras c ON c.id_compra = dc.compra
+            WHERE c.estado != '2' AND dc.cantidad > 0 AND dc.total > 0 AND dc.producto IN ($in)
+            ORDER BY dc.id_de_compra ASC");
+        while ($rcomp && $c = $rcomp->fetch_assoc()) {
+            $cc[$c['producto']] = ((float)$c['total'] + (float)$c['flete']) / (float)$c['cantidad'];
+        }
+    }
+    foreach ($rows as $x) {
+        $cant = (float)$x['cantidad']; $venta = (float)$x['venta'];
+        $cvp = (float)$x['cantidad_vp']; $pcvp = (float)$x['precioc_vp'];
+        if ($pcvp > 0)                                { $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp; $marca = ''; }
+        elseif (isset($cc[$x['id_producto']]))        { $costo = $cant * $cc[$x['id_producto']];        $marca = ' *'; }
+        else                                          { $costo = 0;                                     $marca = ' **'; }
+        $nombre = strtoupper($x['producto'] ?: 'PRODUCTO #' . $x['id_producto']);
+        if ($x['variante']) $nombre .= ' - ' . strtoupper($x['variante']);
+        $lineas[] = [$nombre . $marca, round($cant, 2), round($venta, 2), round($costo, 2), round($venta - $costo, 2),
+                     $venta > 0 ? round(($venta - $costo) / $venta * 100, 1) : 0];
+    }
+    echo json_encode(['ok' => true, 'lineas' => $lineas], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
     exit;
 }
 
@@ -165,16 +210,11 @@ if ($result) {
             $por_venta[$iv] = [
                 'id' => $iv, 'fecha' => $row['fecha_ope'],
                 'cliente' => $clientes[$row['id_cliente']] ?? '-',
-                'v' => 0, 'c' => 0, 'lineas' => [], 'n' => 0,
+                'v' => 0, 'c' => 0, 'n' => 0,
             ];
         }
         $por_venta[$iv]['v'] += $venta; $por_venta[$iv]['c'] += $costo;
         $por_venta[$iv]['n'] = max($por_venta[$iv]['n'], $nivel);
-        $por_venta[$iv]['lineas'][] = [
-            $nombre . $marca, round($cant, 2), round($venta, 2), round($costo, 2),
-            round($venta - $costo, 2),
-            $venta > 0 ? round(($venta - $costo) / $venta * 100, 1) : 0,
-        ];
 
         $t_unid += $cant; $t_venta += $venta; $t_costo += $costo;
     }
@@ -185,9 +225,9 @@ $mejor = null; $mejor_util = null;
 if ($vista === 'ventas') {
     foreach ($por_venta as $pv) {
         $util = round($pv['v'] - $pv['c'], 2);
-        // [id, fecha, cliente, venta, costo, utilidad, margen%, lineas, nivel]
+        // [id, fecha, cliente, venta, costo, utilidad, margen%, nivel]
         $data[] = [(int)$pv['id'], $pv['fecha'], $pv['cliente'], round($pv['v'], 2), round($pv['c'], 2), $util,
-                   $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0, $pv['lineas'], $pv['n']];
+                   $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0, $pv['n']];
     }
     usort($data, fn($a, $b) => strcmp($b[1], $a[1]));
 }
@@ -244,4 +284,4 @@ echo json_encode([
         'pct_estimada'  => $t_venta > 0 ? round($v_estimada / $t_venta * 100, 1) : 0,
         'pct_sin_costo' => $t_venta > 0 ? round($v_sin_costo / $t_venta * 100, 1) : 0,
     ],
-]);
+], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);
