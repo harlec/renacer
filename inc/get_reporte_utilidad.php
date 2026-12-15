@@ -22,7 +22,8 @@ if ($conn->connect_error) {
 }
 
 // Periodos: el rango se resuelve como [desde, hasta) sobre ventas.fecha_ope.
-$vista = ($_GET['vista'] ?? '') === 'ventas' ? 'ventas' : 'productos';
+$vista = $_GET['vista'] ?? 'productos';
+if (!in_array($vista, ['ventas', 'productos', 'auditoria'], true)) $vista = 'productos';
 $periodo = $_GET['periodo'] ?? 'ultimo_dia';
 $hoy = date('Y-m-d');
 $manana = date('Y-m-d', strtotime($hoy . ' +1 day'));
@@ -71,35 +72,44 @@ switch ($periodo) {
 $desde_safe = $conn->real_escape_string($desde);
 $hasta_safe = $conn->real_escape_string($hasta);
 
-// Venta de la línea = dv.total (lo realmente cobrado).
-// dv.cantidad está en unidades BASE (es lo que descuenta stock: kg, unidades de huevo...),
-// mientras que variante_p.precioc_vp es el costo de UNA variante (1/4 kg, docena...) cuya
-// equivalencia en unidades base es variante_p.cantidad_vp. Por eso:
-//   costo = cantidad / cantidad_vp * precioc_vp
-// Si la variante no tiene costo, se usa productos.precio_compra (que es por unidad base).
+// ---------------------------------------------------------------------------
+// COSTO DE CADA LÍNEA (en orden de confianza)
+//  0) Variante de la línea con precio de compra cargado (precioc_vp):
+//       costo = cantidad / cantidad_vp * precioc_vp
+//     (dv.cantidad está en unidades BASE —lo que descuenta stock—, y precioc_vp es el
+//      costo de UNA variante, cuya equivalencia en unidades base es cantidad_vp).
+//  1) Variante sin costo -> costo unitario REAL de la última compra del producto:
+//       (total + flete) / cantidad base de detalle_compras. Marca "*" (estimado).
+//  2) Sin compras registradas -> costo 0. Marca "**" (sin costo, utilidad inflada).
+//     NO se usa productos.precio_compra: guarda el precio de la unidad con que se compró
+//     (caja, jaba...), no por unidad base, y multiplicarlo por la cantidad base lo
+//     disparaba (ej. huevo: jaba de 180 x 2160 huevos).
+// ---------------------------------------------------------------------------
+$costo_compra = []; // id_producto => costo por unidad base de la última compra
+$rcomp = $conn->query("
+    SELECT dc.producto, dc.total, dc.flete, dc.cantidad
+    FROM detalle_compras dc
+    JOIN compras c ON c.id_compra = dc.compra
+    WHERE c.estado != '2' AND dc.cantidad > 0 AND dc.total > 0
+    ORDER BY dc.id_de_compra ASC
+");
+if ($rcomp) {
+    while ($c = $rcomp->fetch_assoc()) {
+        $costo_compra[$c['producto']] = ((float)$c['total'] + (float)$c['flete']) / (float)$c['cantidad'];
+    }
+}
+
 $sql = "
     SELECT dv.venta AS id_venta, v.fecha_ope, v.cliente AS id_cliente,
            dv.producto AS id_producto, dv.id_vp,
            p.nom_prod AS producto, va.variante AS variante,
            dv.cantidad AS cantidad, dv.total AS venta,
-           CASE WHEN vp.precioc_vp > 0
-                THEN dv.cantidad / (CASE WHEN vp.cantidad_vp > 0 THEN vp.cantidad_vp ELSE 1 END) * vp.precioc_vp
-                WHEN vb.costo_base > 0
-                THEN dv.cantidad * vb.costo_base
-                ELSE dv.cantidad * COALESCE(p.precio_compra, 0)
-           END AS costo,
-           CASE WHEN vp.precioc_vp > 0 THEN 0 WHEN vb.costo_base > 0 THEN 1 ELSE 2 END AS estimado
+           vp.id_vp AS vp_existe, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
     LEFT JOIN variantes va ON va.id_variante = vp.variante_vp
     LEFT JOIN productos p ON p.id_producto = dv.producto
-    LEFT JOIN (
-        SELECT producto_vp, MAX(precioc_vp) AS costo_base
-        FROM variante_p
-        WHERE cantidad_vp = 1 AND precioc_vp > 0
-        GROUP BY producto_vp
-    ) vb ON vb.producto_vp = dv.producto
     WHERE v.estado != '2'
       AND v.fecha_ope >= '$desde_safe' AND v.fecha_ope < '$hasta_safe'
 ";
@@ -115,19 +125,39 @@ if ($rc) {
 $por_var = [];   // key producto|vp
 $por_venta = []; // key id_venta
 $t_unid = 0; $t_venta = 0; $t_costo = 0;
+$v_estimada = 0; $v_sin_costo = 0;
 
 if ($result) {
     while ($row = $result->fetch_assoc()) {
         $cant = (float)$row['cantidad'];
         $venta = (float)$row['venta'];
-        $costo = (float)$row['costo'];
+        $cvp = (float)$row['cantidad_vp'];
+        $pcvp = (float)$row['precioc_vp'];
+
+        if ($pcvp > 0) {
+            $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp;
+            $nivel = 0;
+        } elseif (isset($costo_compra[$row['id_producto']])) {
+            $costo = $cant * $costo_compra[$row['id_producto']];
+            $nivel = 1;
+        } else {
+            $costo = 0;
+            $nivel = 2;
+        }
+        if ($nivel == 1) $v_estimada += $venta;
+        if ($nivel == 2) $v_sin_costo += $venta;
 
         $nombre = strtoupper($row['producto'] ?: 'PRODUCTO #' . $row['id_producto']);
         if ($row['variante']) $nombre .= ' - ' . strtoupper($row['variante']);
-        $nombre_linea = $nombre . ($row['estimado'] > 0 ? ' *' : '');
+        $marca = $nivel == 1 ? ' *' : ($nivel == 2 ? ' **' : '');
 
         $k = $row['id_producto'] . '|' . $row['id_vp'];
-        if (!isset($por_var[$k])) $por_var[$k] = ['n' => $nombre, 'u' => 0, 'v' => 0, 'c' => 0];
+        if (!isset($por_var[$k])) {
+            $por_var[$k] = ['n' => $nombre, 'u' => 0, 'v' => 0, 'c' => 0, 'nivel' => $nivel,
+                            'cvp' => $cvp, 'pvp' => (float)$row['precio_vp'], 'pcvp' => $pcvp,
+                            'vp_ok' => $row['vp_existe'] !== null, 'id_vp' => (int)$row['id_vp'],
+                            'id_producto' => (int)$row['id_producto']];
+        }
         $por_var[$k]['u'] += $cant; $por_var[$k]['v'] += $venta; $por_var[$k]['c'] += $costo;
 
         $iv = $row['id_venta'];
@@ -135,12 +165,13 @@ if ($result) {
             $por_venta[$iv] = [
                 'id' => $iv, 'fecha' => $row['fecha_ope'],
                 'cliente' => $clientes[$row['id_cliente']] ?? '-',
-                'v' => 0, 'c' => 0, 'lineas' => [],
+                'v' => 0, 'c' => 0, 'lineas' => [], 'n' => 0,
             ];
         }
         $por_venta[$iv]['v'] += $venta; $por_venta[$iv]['c'] += $costo;
+        $por_venta[$iv]['n'] = max($por_venta[$iv]['n'], $nivel);
         $por_venta[$iv]['lineas'][] = [
-            $nombre_linea, round($cant, 2), round($venta, 2), round($costo, 2),
+            $nombre . $marca, round($cant, 2), round($venta, 2), round($costo, 2),
             round($venta - $costo, 2),
             $venta > 0 ? round(($venta - $costo) / $venta * 100, 1) : 0,
         ];
@@ -154,23 +185,43 @@ $mejor = null; $mejor_util = null;
 if ($vista === 'ventas') {
     foreach ($por_venta as $pv) {
         $util = round($pv['v'] - $pv['c'], 2);
-        // [id, fecha, cliente, venta, costo, utilidad, margen%, lineas]
+        // [id, fecha, cliente, venta, costo, utilidad, margen%, lineas, nivel]
         $data[] = [(int)$pv['id'], $pv['fecha'], $pv['cliente'], round($pv['v'], 2), round($pv['c'], 2), $util,
-                   $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0, $pv['lineas']];
+                   $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0, $pv['lineas'], $pv['n']];
     }
     usort($data, fn($a, $b) => strcmp($b[1], $a[1]));
 }
 foreach ($por_var as $pv) {
     $util = round($pv['v'] - $pv['c'], 2);
-    if ($mejor_util === null || $util > $mejor_util) { $mejor_util = $util; $mejor = $pv['n']; }
-    if ($vista !== 'ventas') {
-        $u = round($pv['u'], 2);
+    if ($pv['nivel'] < 2 && ($mejor_util === null || $util > $mejor_util)) { $mejor_util = $util; $mejor = $pv['n']; }
+    $u = round($pv['u'], 2);
+    $marca = $pv['nivel'] == 1 ? ' *' : ($pv['nivel'] == 2 ? ' **' : '');
+    $margen = $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0;
+    if ($vista === 'productos') {
         // [producto, cantidad, venta, costo, utilidad, margen%, utilidad x unidad]
-        $data[] = [$pv['n'], $u, round($pv['v'], 2), round($pv['c'], 2), $util,
-                   $pv['v'] > 0 ? round($util / $pv['v'] * 100, 1) : 0, $u > 0 ? round($util / $u, 2) : 0];
+        $data[] = [$pv['n'] . $marca, $u, round($pv['v'], 2), round($pv['c'], 2), $util, $margen, $u > 0 ? round($util / $u, 2) : 0];
+    } elseif ($vista === 'auditoria') {
+        // Diagnóstico por producto/variante: solo se listan los que tienen algún problema.
+        $dx = [];
+        if ($pv['id_vp'] == 0)          $dx[] = 'Línea sin variante (id_vp vacío)';
+        elseif (!$pv['vp_ok'])          $dx[] = 'La variante de la línea ya no existe';
+        elseif ($pv['pcvp'] <= 0)       $dx[] = 'Variante SIN precio de compra';
+        if ($pv['nivel'] == 2)          $dx[] = 'Sin compras registradas: costo 0';
+        if ($pv['nivel'] < 2 && $util < 0) $dx[] = 'Se vende bajo el costo';
+        // Coherencia: precio de venta por unidad base cobrado vs el de la variante.
+        $pbase_real = $u > 0 ? $pv['v'] / $u : 0;
+        $pbase_var = ($pv['vp_ok'] && $pv['cvp'] > 0) ? $pv['pvp'] / $pv['cvp'] : 0;
+        if ($pbase_var > 0 && $pbase_real > 0 && ($pbase_real / $pbase_var > 1.6 || $pbase_real / $pbase_var < 0.6)) {
+            $dx[] = 'Precio cobrado ≠ precio de la variante (revisar cantidad_vp / unidad)';
+        }
+        if (!$dx) continue;
+        // [producto, id_producto, id_vp, cantidad_vp, precio_vp, precioc_vp, venta, costo, margen%, diagnóstico]
+        $data[] = [$pv['n'], $pv['id_producto'], $pv['id_vp'], $pv['cvp'], $pv['pvp'], $pv['pcvp'],
+                   round($pv['v'], 2), round($pv['c'], 2), $margen, implode(' · ', $dx)];
     }
 }
-if ($vista !== 'ventas') usort($data, fn($a, $b) => $b[4] <=> $a[4]);
+if ($vista === 'productos') usort($data, fn($a, $b) => $b[4] <=> $a[4]);
+if ($vista === 'auditoria') usort($data, fn($a, $b) => $b[6] <=> $a[6]);
 
 $t_util = round($t_venta - $t_costo, 2);
 
@@ -182,13 +233,15 @@ echo json_encode([
     'desde' => $desde,
     'hasta' => date('Y-m-d', strtotime($hasta . ' -1 day')),
     'resumen' => [
-        'ventas'    => round($t_venta, 2),
-        'costo'     => round($t_costo, 2),
-        'utilidad'  => $t_util,
-        'margen'    => $t_venta > 0 ? round($t_util / $t_venta * 100, 1) : 0,
-        'unidades'  => round($t_unid, 2),
-        'productos' => count($por_var),
-        'ventas_n'  => count($por_venta),
-        'top'       => $mejor ?: '-',
+        'ventas'      => round($t_venta, 2),
+        'costo'       => round($t_costo, 2),
+        'utilidad'    => $t_util,
+        'margen'      => $t_venta > 0 ? round($t_util / $t_venta * 100, 1) : 0,
+        'unidades'    => round($t_unid, 2),
+        'productos'   => count($por_var),
+        'ventas_n'    => count($por_venta),
+        'top'         => $mejor ?: '-',
+        'pct_estimada'  => $t_venta > 0 ? round($v_estimada / $t_venta * 100, 1) : 0,
+        'pct_sin_costo' => $t_venta > 0 ? round($v_sin_costo / $t_venta * 100, 1) : 0,
     ],
 ]);

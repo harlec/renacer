@@ -109,6 +109,7 @@ $hoy = date('Y-m-d');
                                                 </div>
                                                 <div id="periodoTexto" style="color:#888;font-size:12px;margin-bottom:10px"></div>
 
+                                                <div id="avisoCosto" class="alert alert-warning" style="display:none"></div>
                                                 <div class="resumen-row">
                                                     <div class="resumen-card">
                                                         <div class="rc-label">Ventas</div>
@@ -139,13 +140,24 @@ $hoy = date('Y-m-d');
                                                 <ul class="nav nav-tabs" id="vistaTabs" style="margin-bottom:14px">
                                                     <li class="active"><a href="#" data-vista="ventas">Por venta</a></li>
                                                     <li><a href="#" data-vista="productos">Por producto / variante</a></li>
+                                                    <li><a href="#" data-vista="auditoria">Auditoría de costos</a></li>
                                                 </ul>
                                                 <div id="wrapVentas">
-                                                    <p style="color:#888;font-size:12px">Haz clic en <b>+</b> para ver el detalle de cada venta. Un <b>*</b> junto al producto indica que su costo es estimado (la línea no tenía variante con precio de compra).</p>
+                                                    <p style="color:#888;font-size:12px">Haz clic en <b>+</b> para ver el detalle de cada venta. Un <b>*</b> junto al producto indica que su costo es estimado (la variante no tiene precio de compra; se usó el costo unitario de la última compra). Un <b>**</b> indica que no hay costo de ninguna fuente y se contó como 0.</p>
                                                     <table id="datosVentas" class="table" style="width:100%">
                                                         <thead><tr>
                                                             <th></th><th>N°</th><th>Fecha</th><th>Cliente</th>
                                                             <th>Venta (S/)</th><th>Costo (S/)</th><th>Utilidad (S/)</th><th>Margen</th>
+                                                        </tr></thead>
+                                                        <tbody></tbody>
+                                                    </table>
+                                                </div>
+                                                <div id="wrapAuditoria" style="display:none">
+                                                    <p style="color:#888;font-size:12px">Productos/variantes vendidos en el período con algún problema de costo o de datos. Ordenado por monto vendido: corrige primero los de arriba (<a href="revisar_costos_variantes.php" target="_blank">ver variantes sin costo</a>).</p>
+                                                    <table id="datosAud" class="table" style="width:100%">
+                                                        <thead><tr>
+                                                            <th>Producto / Variante</th><th>ID prod.</th><th>ID var.</th><th>Cant. var.</th>
+                                                            <th>P. venta var.</th><th>P. compra var.</th><th>Venta (S/)</th><th>Costo (S/)</th><th>Margen</th><th>Diagnóstico</th>
                                                         </tr></thead>
                                                         <tbody></tbody>
                                                     </table>
@@ -240,6 +252,11 @@ $hoy = date('Y-m-d');
             if (json.resumen) {
                 $('#resProductos').text((json.resumen.ventas_n || 0) + ' ventas · ' + (json.resumen.productos || 0) + ' productos');
             }
+            var r = json.resumen || {}, av = '';
+            if ((r.pct_sin_costo || 0) > 0) av += '<b>' + r.pct_sin_costo + '%</b> de las ventas no tiene costo en ninguna fuente (costo contado como 0, utilidad inflada). ';
+            if ((r.pct_estimada || 0) > 0) av += '<b>' + r.pct_estimada + '%</b> usa costo estimado de la última compra (variante sin precio de compra). ';
+            if (av) av += 'Revisa la pestaña <b>Auditoría de costos</b>.';
+            $('#avisoCosto').html(av).toggle(av !== '');
             $('#periodoTexto').text(json.ok ? 'Del ' + json.desde + ' al ' + json.hasta : '');
             return json.ok ? json.data : [];
         }
@@ -266,6 +283,30 @@ $hoy = date('Y-m-d');
             buttons: [
                 { extend: 'excel', title: 'Utilidad por producto' },
                 { extend: 'pdf', title: 'Utilidad por producto', orientation: 'landscape' }
+            ]
+        });
+
+        var tablaAud = $('#datosAud').DataTable({
+            dom: 'Bfrtip',
+            order: [[6, 'desc']],
+            pageLength: 50,
+            deferLoading: 0,
+            ajax: { url: 'inc/get_reporte_utilidad.php', data: function (d) { params(d); d.vista = 'auditoria'; }, dataSrc: onData },
+            columns: [
+                { title: 'Producto / Variante', render: function (d, t, row) {
+                    return t === 'display' ? '<a href="editar_producto.php?id=' + row[1] + '" target="_blank">' + $('<div>').text(d).html() + '</a>' : d; } },
+                { title: 'ID prod.' }, { title: 'ID var.' },
+                { title: 'Cant. var.', render: renderNum },
+                { title: 'P. venta var.', render: renderNum },
+                { title: 'P. compra var.', render: renderNum },
+                { title: 'Venta (S/)', render: renderNum },
+                { title: 'Costo (S/)', render: renderNum },
+                { title: 'Margen', render: renderPct },
+                { title: 'Diagnóstico' }
+            ],
+            buttons: [
+                { extend: 'excel', title: 'Auditoría de costos' },
+                { extend: 'pdf', title: 'Auditoría de costos', orientation: 'landscape' }
             ]
         });
 
@@ -305,7 +346,7 @@ $hoy = date('Y-m-d');
         });
 
         function recargar() {
-            if (vista === 'ventas') tablaVentas.ajax.reload(); else tablaProd.ajax.reload();
+            if (vista === 'ventas') tablaVentas.ajax.reload(); else if (vista === 'auditoria') tablaAud.ajax.reload(); else tablaProd.ajax.reload();
         }
 
         $('#vistaTabs a').on('click', function (e) {
@@ -314,6 +355,7 @@ $hoy = date('Y-m-d');
             $('#vistaTabs li').removeClass('active'); $(this).parent().addClass('active');
             $('#wrapVentas').toggle(vista === 'ventas');
             $('#wrapProductos').toggle(vista === 'productos');
+            $('#wrapAuditoria').toggle(vista === 'auditoria');
             recargar();
         });
 
