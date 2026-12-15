@@ -84,13 +84,22 @@ $sql = "
            dv.cantidad AS cantidad, dv.total AS venta,
            CASE WHEN vp.precioc_vp > 0
                 THEN dv.cantidad / (CASE WHEN vp.cantidad_vp > 0 THEN vp.cantidad_vp ELSE 1 END) * vp.precioc_vp
+                WHEN vb.costo_base > 0
+                THEN dv.cantidad * vb.costo_base
                 ELSE dv.cantidad * COALESCE(p.precio_compra, 0)
-           END AS costo
+           END AS costo,
+           CASE WHEN vp.precioc_vp > 0 THEN 0 WHEN vb.costo_base > 0 THEN 1 ELSE 2 END AS estimado
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
     LEFT JOIN variantes va ON va.id_variante = vp.variante_vp
     LEFT JOIN productos p ON p.id_producto = dv.producto
+    LEFT JOIN (
+        SELECT producto_vp, MAX(precioc_vp) AS costo_base
+        FROM variante_p
+        WHERE cantidad_vp = 1 AND precioc_vp > 0
+        GROUP BY producto_vp
+    ) vb ON vb.producto_vp = dv.producto
     WHERE v.estado != '2'
       AND v.fecha_ope >= '$desde_safe' AND v.fecha_ope < '$hasta_safe'
 ";
@@ -115,6 +124,7 @@ if ($result) {
 
         $nombre = strtoupper($row['producto'] ?: 'PRODUCTO #' . $row['id_producto']);
         if ($row['variante']) $nombre .= ' - ' . strtoupper($row['variante']);
+        $nombre_linea = $nombre . ($row['estimado'] > 0 ? ' *' : '');
 
         $k = $row['id_producto'] . '|' . $row['id_vp'];
         if (!isset($por_var[$k])) $por_var[$k] = ['n' => $nombre, 'u' => 0, 'v' => 0, 'c' => 0];
@@ -130,7 +140,7 @@ if ($result) {
         }
         $por_venta[$iv]['v'] += $venta; $por_venta[$iv]['c'] += $costo;
         $por_venta[$iv]['lineas'][] = [
-            $nombre, round($cant, 2), round($venta, 2), round($costo, 2),
+            $nombre_linea, round($cant, 2), round($venta, 2), round($costo, 2),
             round($venta - $costo, 2),
             $venta > 0 ? round(($venta - $costo) / $venta * 100, 1) : 0,
         ];

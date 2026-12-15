@@ -141,7 +141,7 @@ $hoy = date('Y-m-d');
                                                     <li><a href="#" data-vista="productos">Por producto / variante</a></li>
                                                 </ul>
                                                 <div id="wrapVentas">
-                                                    <p style="color:#888;font-size:12px">Haz clic en <b>+</b> para ver el detalle de cada venta.</p>
+                                                    <p style="color:#888;font-size:12px">Haz clic en <b>+</b> para ver el detalle de cada venta. Un <b>*</b> junto al producto indica que su costo es estimado (la línea no tenía variante con precio de compra).</p>
                                                     <table id="datosVentas" class="table" style="width:100%">
                                                         <thead><tr>
                                                             <th></th><th>N°</th><th>Fecha</th><th>Cliente</th>
