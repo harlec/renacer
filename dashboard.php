@@ -33,18 +33,18 @@ for ($i = 0; $i < 12; $i++) {
 $total_ventas_dia = 0;
 $monto_dia = 0;
 if ($es_mes_actual) {
-    $result_dia = Sdba::db()->query("SELECT COUNT(*) as total FROM ventas WHERE DATE(fecha) = '$hoy' AND estado != '2'" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
+    $result_dia = Sdba::db()->query("SELECT COUNT(*) as total FROM ventas WHERE DATE(fecha) = '$hoy' AND estado != '2' AND consumo_propio IS NULL" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
     $total_ventas_dia = $result_dia['total'];
 
-    $result_monto_dia = Sdba::db()->query("SELECT SUM(total) as monto FROM ventas WHERE DATE(fecha) = '$hoy' AND estado != '2'" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
+    $result_monto_dia = Sdba::db()->query("SELECT SUM(total) as monto FROM ventas WHERE DATE(fecha) = '$hoy' AND estado != '2' AND consumo_propio IS NULL" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
     $monto_dia = $result_monto_dia['monto'] ?: 0;
 }
 
 // VENTAS DEL MES FILTRADO
-$result_mes = Sdba::db()->query("SELECT COUNT(*) as total FROM ventas WHERE DATE_FORMAT(fecha, '%Y-%m') = '$mes_filtro' AND estado != '2'" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
+$result_mes = Sdba::db()->query("SELECT COUNT(*) as total FROM ventas WHERE DATE_FORMAT(fecha, '%Y-%m') = '$mes_filtro' AND estado != '2' AND consumo_propio IS NULL" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
 $total_ventas_mes = $result_mes['total'];
 
-$result_monto_mes = Sdba::db()->query("SELECT SUM(total) as monto FROM ventas WHERE DATE_FORMAT(fecha, '%Y-%m') = '$mes_filtro' AND estado != '2'" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
+$result_monto_mes = Sdba::db()->query("SELECT SUM(total) as monto FROM ventas WHERE DATE_FORMAT(fecha, '%Y-%m') = '$mes_filtro' AND estado != '2' AND consumo_propio IS NULL" . (!$es_admin ? " AND usuario = '$usuario_id'" : ""))->row();
 $monto_mes = $result_monto_mes['monto'] ?: 0;
 
 // PRODUCTOS MÁS VENDIDOS (Top 20 del mes)
@@ -65,7 +65,7 @@ FROM ventas
 LEFT JOIN detalle_ventas ON ventas.id_venta = detalle_ventas.venta
 LEFT JOIN clientes ON ventas.cliente = clientes.id_cliente
 WHERE DATE_FORMAT(ventas.fecha, '%Y-%m') = '$mes_filtro'
-AND ventas.estado != '2'
+AND ventas.estado != '2' AND ventas.consumo_propio IS NULL
 AND ventas.cliente != '' $q_user_prod
 GROUP BY ventas.cliente
 ORDER BY total_compras DESC

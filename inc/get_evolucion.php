@@ -81,7 +81,7 @@ while ($rp && $x = $rp->fetch_assoc()) {
 $ini_s = $conn->real_escape_string($ini);
 $fin_s = $conn->real_escape_string(date('Y-m-d', strtotime($fin . ' +1 day')));
 $r = $conn->query("
-    SELECT dv.producto AS pid, $expr AS clave, SUM(dv.cantidad) AS unidades, SUM(dv.total) AS monto
+    SELECT dv.producto AS pid, $expr AS clave, SUM(dv.cantidad) AS unidades, SUM(CASE WHEN v.consumo_propio IS NULL THEN dv.total ELSE 0 END) AS monto
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     WHERE v.estado != '2' AND v.fecha_ope >= '$ini_s' AND v.fecha_ope < '$fin_s'

@@ -4,7 +4,8 @@ if ($_SESSION['type']=='operador') {
 	header("Location: dashboard.php");
 }
 
-include('inc/sdba/sdba.php'); // include main file
+include('inc/sdba/sdba.php');
+include_once('inc/consumo_propio.php'); // include main file
 
 $hoy = date('Y-m-d');
 $ventas_list = Sdba::db()->query("
@@ -32,6 +33,14 @@ foreach ($ventas_list as $value) {
 	$forma_map = ['1'=>'Efectivo','2'=>'Tar. Débito','3'=>'Tar. Crédito'];
 	$forma = $forma_map[$value['forma']] ?? '-';
 	$usuario_nombre = htmlspecialchars($value['nombre_usuario'] ?: '-', ENT_QUOTES, 'UTF-8');
+	// Consumo propio (retiro de los dueños): figura, pero su monto no suma al total (no es ingreso).
+	$monto_celda = $value['total'];
+	if (!empty($value['consumo_propio'])) {
+		$tipo = consumo_propio_label($value['consumo_propio']);
+		$forma = 'No es ingreso';
+		$monto_celda = '0.00 <small class="text-muted">(retiro S/ '.number_format((float)$value['total'], 2).')</small>';
+		$ocultar = 'ocultar';
+	}
 
 	$datos .= '<tr>
     			<th scope="row">'.$i.'</th>
@@ -40,7 +49,7 @@ foreach ($ventas_list as $value) {
     			<td>'.$tipo.'</td>
     			<td>'.$forma.'</td>
     			<td>'.$value['fecha'].'</td>
-    			<td>'.$value['total'].'</td>
+    			<td>'.$monto_celda.'</td>
     			<td>'.$comprobante.'</td>
     			<td><a title="Ver venta" href="ver_venta.php?id='.$value['id_venta'].'"><img src="assets/img/eye.png" /></a><a class="btn btn-success '.$ocultar.'" href="factura.php?id='.$value['id_venta'].'" title="factura electrónica"><i class="fas fa-file-invoice-dollar"></i></a><a class="btn btn-danger '.$ocultar.'" href="boleta.php?id='.$value['id_venta'].'" title="boleta electrónica"><i class="fab fa-bitcoin"></i></a><button class="btn-custom" id="borrar" value="'.$value['id_venta'].'" title="borrar"><img src="assets/img/trash.png" /></button></td>
     		  </tr>';
@@ -243,7 +252,7 @@ foreach ($ventas_list as $value) {
                 // Remove the formatting to get integer data for summation
                 var intVal = function ( i ) {
                     return typeof i === 'string' ?
-                        i.replace(/[\$,]/g, '')*1 :
+                        (parseFloat(i.replace(/[\$,]/g, '')) || 0) :
                         typeof i === 'number' ?
                             i : 0;
                 };

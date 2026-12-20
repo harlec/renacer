@@ -16,6 +16,10 @@ $ventas_list1 = $ventas1->get_one();
 if ($ventas_list1['estado']=='1') {
 	$ocultar = 'ocultar';
 } 
+// Consumo propio de los dueños: no se emite boleta ni factura.
+include_once('inc/consumo_propio.php');
+$es_propio = !empty($ventas_list1['consumo_propio']);
+$ocultar_comp = $es_propio ? 'ocultar' : $ocultar;
 
 
 // Cambios hechos a canastas en esta venta (quitado / agregado), agrupados por línea de detalle
@@ -113,7 +117,7 @@ foreach ($ventas_list as $value) {
 		<div class="kbg">
 			<div class="cuerpofull">
 				<div class="titulo">
-					<h3>Venta <?php echo $id; ?></h3>
+					<h3>Venta <?php echo $id; ?> <?php if ($es_propio) echo consumo_propio_badge($ventas_list1['consumo_propio']) . ' <small class="text-muted">No cuenta como ingreso</small>'; ?></h3>
 				</div>
 				<div class="container-fluid">
 					<div class="row">
@@ -146,8 +150,8 @@ foreach ($ventas_list as $value) {
 												    <?php if ($tiene_canasta): ?>
 												    <a target="_blank" class="btn btn-warning btn-lg <?php echo $ocultar;?>" href="recibo.php?id=<?php echo $id; ?>&canasta=1">Recibo canasta</a>
 												    <?php endif; ?>
-												    <button type="button" class="btn btn-success btn-lg <?php echo $ocultar;?>" id="btn-ver-factura" data-href="factura.php?ids=<?php echo $id; ?>"><i class="fas fa-file-invoice-dollar"></i> Factura</button>
-												    <button type="button" class="btn btn-danger btn-lg <?php echo $ocultar;?>" id="btn-ver-boleta" data-href="boleta.php?ids=<?php echo $id; ?>"><i class="fab fa-bitcoin"></i> Boleta</button>
+												    <button type="button" class="btn btn-success btn-lg <?php echo $ocultar_comp;?>" id="btn-ver-factura" data-href="factura.php?ids=<?php echo $id; ?>"><i class="fas fa-file-invoice-dollar"></i> Factura</button>
+												    <button type="button" class="btn btn-danger btn-lg <?php echo $ocultar_comp;?>" id="btn-ver-boleta" data-href="boleta.php?ids=<?php echo $id; ?>"><i class="fab fa-bitcoin"></i> Boleta</button>
 												</center>
 											</div>
 										</div>

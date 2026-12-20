@@ -83,7 +83,7 @@ if ($desde !== null) {
 $sql = "
     SELECT p.nom_prod,
            COALESCE(SUM(CASE WHEN v.id_venta IS NOT NULL THEN dv.cantidad ELSE 0 END), 0) AS unidades,
-           COALESCE(SUM(CASE WHEN v.id_venta IS NOT NULL THEN dv.total ELSE 0 END), 0) AS monto
+           COALESCE(SUM(CASE WHEN v.id_venta IS NOT NULL AND v.consumo_propio IS NULL THEN dv.total ELSE 0 END), 0) AS monto
     FROM productos p
     LEFT JOIN detalle_ventas dv ON dv.producto = p.id_producto
     LEFT JOIN ventas v ON v.id_venta = dv.venta AND v.estado != '2' $where_fecha

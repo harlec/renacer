@@ -5,6 +5,7 @@ error_reporting(0);
 session_start();
 ob_clean();
 header('Content-Type: application/json');
+require_once(__DIR__ . '/consumo_propio.php');
 
 if (!isset($_SESSION['id_usr'])) {
     echo json_encode(['draw' => 1, 'recordsTotal' => 0, 'recordsFiltered' => 0, 'data' => [], 'error' => 'Sin sesion']);
@@ -58,7 +59,7 @@ $filtered = $r ? $r->fetch_assoc()['c'] : 0;
 // Query principal
 $sql = "
     SELECT
-        v.id_venta, v.fecha, v.estado, v.total,
+        v.id_venta, v.fecha, v.estado, v.total, v.consumo_propio,
         COALESCE(SUM(dv.total), 0) AS monto,
         MAX(c.tipo)   AS comp_tipo,
         MAX(c.numero) AS comp_numero,
@@ -97,7 +98,10 @@ while ($row = $result->fetch_assoc()) {
     $cliente_venta = htmlspecialchars($row['nombre_cliente'] ?: 'Sin cliente');
 
     $metodos_label = ['efectivo' => 'Efectivo', 'yape' => 'Yape', 'plin' => 'Plin', 'bbva' => 'BBVA', 'yape_susan' => 'Yape Susan', 'tarjeta' => 'Tarjeta'];
-    if (!empty($row['pagos_raw'])) {
+    if (!empty($row['consumo_propio'])) {
+        // Retiro de los dueños: no se cobra ni es ingreso.
+        $forma = consumo_propio_label($row['consumo_propio']);
+    } elseif (!empty($row['pagos_raw'])) {
         $partes = [];
         foreach (explode('|', $row['pagos_raw']) as $linea) {
             [$metodo, $monto] = explode(':', $linea);
@@ -122,7 +126,7 @@ while ($row = $result->fetch_assoc()) {
     $boton_borrar = '';
     if ($row['estado'] == '0') {
         $boton_editar = ' <a title="Editar venta" class="btn btn-warning btn-sm" href="editar_venta.php?id=' . $row['id_venta'] . '"><i class="fas fa-edit"></i></a>';
-        $boton_facturar = ' <a title="Factura electrónica" class="btn btn-success btn-sm" href="factura.php?ids=' . $row['id_venta'] . '"><i class="fas fa-file-invoice-dollar"></i></a>'
+        $boton_facturar = !empty($row['consumo_propio']) ? '' : ' <a title="Factura electrónica" class="btn btn-success btn-sm" href="factura.php?ids=' . $row['id_venta'] . '"><i class="fas fa-file-invoice-dollar"></i></a>'
                          . ' <a title="Boleta electrónica" class="btn btn-danger btn-sm" href="boleta.php?ids=' . $row['id_venta'] . '"><i class="fab fa-bitcoin"></i></a>';
         $boton_borrar = ' <button class="btn-custom btn-borrar" value="' . $row['id_venta'] . '" title="Anular venta"><img src="/assets/img/trash.png" /></button>';
     }
@@ -136,6 +140,8 @@ while ($row = $result->fetch_assoc()) {
     if ($row['estado'] == '2') {
         $venta_label .= ' <span style="background:#f8d7da;color:#a71d2a;font-size:10px;font-weight:700;padding:2px 6px;border-radius:8px;text-transform:uppercase">Anulada</span>';
     }
+
+    if (!empty($row['consumo_propio'])) $venta_label .= ' ' . consumo_propio_badge($row['consumo_propio']);
 
     $data[] = [
         $venta_label,

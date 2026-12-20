@@ -110,6 +110,7 @@ $hoy = date('Y-m-d');
                                                 <div id="periodoTexto" style="color:#888;font-size:12px;margin-bottom:10px"></div>
 
                                                 <div id="avisoCosto" class="alert alert-warning" style="display:none"></div>
+                                                <div id="avisoRetiros" class="alert alert-info" style="display:none"></div>
                                                 <div class="resumen-row">
                                                     <div class="resumen-card">
                                                         <div class="rc-label">Ventas</div>
@@ -257,6 +258,11 @@ $hoy = date('Y-m-d');
             if ((r.pct_estimada || 0) > 0) av += '<b>' + r.pct_estimada + '%</b> usa costo estimado de la última compra (variante sin precio de compra). ';
             if (av) av += 'Revisa la pestaña <b>Auditoría de costos</b>.';
             $('#avisoCosto').html(av).toggle(av !== '');
+            var ret = (r.retiros_n || 0) > 0
+                ? '<b>Retiros de dueños (consumo propio):</b> ' + r.retiros_n + ' retiro(s) por <b>' + money(r.retiros_costo) + '</b> a costo'
+                  + ' (' + money(r.retiros_precio) + ' a precio de venta). No se cuentan como ventas ni utilidad.'
+                : '';
+            $('#avisoRetiros').html(ret).toggle(ret !== '');
             $('#periodoTexto').text(json.ok ? 'Del ' + json.desde + ' al ' + json.hasta : '');
             return json.ok ? json.data : [];
         }

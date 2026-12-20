@@ -36,11 +36,15 @@ if ($conn->connect_error) {
     exit;
 }
 
-$r = $conn->query("SELECT estado FROM ventas WHERE id_venta = $id_venta");
+$r = $conn->query("SELECT estado, consumo_propio FROM ventas WHERE id_venta = $id_venta");
 $venta = $r ? $r->fetch_assoc() : null;
 
 if (!$venta) {
     echo json_encode(['ok' => false, 'mensaje' => 'La venta no existe']);
+    exit;
+}
+if (!empty($venta['consumo_propio'])) {
+    echo json_encode(['ok' => false, 'mensaje' => 'Es consumo propio de los dueños: no se cobra ni va a crédito']);
     exit;
 }
 if ($venta['estado'] == '2') {

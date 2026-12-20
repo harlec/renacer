@@ -140,6 +140,11 @@ $empleados_venta->where('estado', '1');
 $empleados_venta->order_by('nombres', 'asc');
 $empleados_venta_l = $empleados_venta->get();
 $empleados_venta_opciones = '';
+// Consumo propio (retiro de los dueños): solo para los usuarios dueños.
+include_once('inc/consumo_propio.php');
+$puede_propio = puede_consumo_propio($_SESSION['id_usr'] ?? 0);
+$duenos_opciones = '';
+foreach (CONSUMO_PROPIO_DUENOS as $k => $n) $duenos_opciones .= '<option value="' . $k . '">' . $n . '</option>';
 foreach ($empleados_venta_l as $emp) {
 	$empleados_venta_opciones .= '<option value="' . $emp['id_empleado'] . '">' . htmlspecialchars($emp['nombres'] . ' ' . $emp['apellidos']) . '</option>';
 }
@@ -231,6 +236,9 @@ foreach ($empleados_venta_l as $emp) {
 											    				<div>
 											    					<label class="radio-inline"><input type="radio" name="es_empleado" value="0" checked> Cliente</label>
 											    					<label class="radio-inline"><input type="radio" name="es_empleado" value="1"> Empleado</label>
+											    					<?php if ($puede_propio): ?>
+											    					<label class="radio-inline" title="Retiro de mercadería de los dueños: descuenta stock pero no cuenta como ingreso"><input type="radio" name="es_empleado" value="propio"> Consumo propio</label>
+											    					<?php endif; ?>
 											    				</div>
 											    			</div>
 											    		</div>
@@ -255,6 +263,16 @@ foreach ($empleados_venta_l as $emp) {
 											    				<label for="cuotas" style="margin-top:8px">Descontar en cuotas (quincenas)</label>
 											    				<input type="number" class="form-control" id="cuotas" name="cuotas" min="1" max="24" value="1">
 											    			</div>
+											    			<?php if ($puede_propio): ?>
+											    			<div class="form-group" id="bloque-propio" style="display:none">
+											    				<label for="dueno">Dueño que retira</label>
+											    				<select class="form-control" id="dueno" name="dueno">
+											    					<option value="">-- elegir --</option>
+											    					<?php echo $duenos_opciones; ?>
+											    				</select>
+											    				<small class="text-muted">Descuenta stock, figura en ventas y reportes, pero no cuenta como ingreso del día.</small>
+											    			</div>
+											    			<?php endif; ?>
 											    		</div>
 											    	</div>
 
@@ -386,10 +404,13 @@ foreach ($empleados_venta_l as $emp) {
 	$(document ).ready(function() {
 
 	    $('input[name="es_empleado"]').on('change', function() {
-	        var esEmpleado = $('input[name="es_empleado"]:checked').val() === '1';
-	        $('#bloque-cliente').toggle(!esEmpleado);
+	        var tipo = $('input[name="es_empleado"]:checked').val();
+	        var esEmpleado = tipo === '1', esPropio = tipo === 'propio';
+	        $('#bloque-cliente').toggle(!esEmpleado && !esPropio);
 	        $('#bloque-empleado').toggle(esEmpleado);
-	        if (!esEmpleado) { $('#cliente').val(''); $('#cliente_id').val(''); $('#dni_cliente').val(''); $('#dni_estado').html(''); $('#id_empleado').val(''); }
+	        $('#bloque-propio').toggle(esPropio);
+	        if (!esEmpleado) { $('#cliente').val(''); $('#cliente_id').val(''); $('#dni_cliente').val(''); $('#dni_estado').html(''); $('#id_empleado').val('').trigger('change.select2'); }
+	        if (!esPropio) { $('#dueno').val(''); }
 	    });
 
 	    // El nombre del cliente en el recibo debe ser el del empleado, aunque el campo
@@ -851,6 +872,10 @@ $('div.dataTables_filter input').on('keyup', function() {
 					swal('Advertencia', 'Selecciona el empleado', 'warning');
 					return;
 				}
+				if ($('input[name="es_empleado"]:checked').val() === 'propio' && !$('#dueno').val()) {
+					swal('Advertencia', 'Selecciona el dueño que retira la mercadería', 'warning');
+					return;
+				}
 
 				// Validar que ninguna cantidad supere el stock antes de guardar
 				var errorStock = false;
@@ -891,7 +916,7 @@ $('div.dataTables_filter input').on('keyup', function() {
 									}
 								});
 							}
-							swal('Sin stock', response.mensaje, 'warning');
+							swal(response.error_producto_id ? 'Sin stock' : 'Advertencia', response.mensaje, 'warning');
 						}else{
 							$(btn_guardar).hide();
 							document.location.href = "ver_venta.php?id="+response.venta_id;

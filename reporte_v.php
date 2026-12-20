@@ -5,7 +5,8 @@ include('inc/control.php');
 // 	header("Location: dashboard.php");
 // }
 
-include('inc/sdba/sdba.php'); 
+include('inc/sdba/sdba.php');
+include_once('inc/consumo_propio.php'); 
 
 $fechaini = preg_replace('/[^0-9\-]/', '', $_POST['fechaini'] ?? '');
 $fechafin = preg_replace('/[^0-9\-]/', '', $_POST['fechafin'] ?? '');
@@ -36,6 +37,14 @@ foreach ($ventas_list1 as $value) {
 	$forma = $forma_map[$value['forma']] ?? '-';
 	$total = ($value['total'] == 'NaN') ? 0 : $value['total'];
 	$usuario_nombre = htmlspecialchars($value['nombre_usuario'] ?: '-', ENT_QUOTES, 'UTF-8');
+	// Consumo propio (retiro de los dueños): figura, pero su monto no suma al total (no es ingreso).
+	$monto_celda = $total;
+	if (!empty($value['consumo_propio'])) {
+		$tipo = consumo_propio_label($value['consumo_propio']);
+		$forma = 'No es ingreso';
+		$monto_celda = '0.00 <small class="text-muted">(retiro S/ '.number_format((float)$total, 2).')</small>';
+		$ocultar = 'ocultar';
+	}
 
 	$datos .= '<tr>
     			<th scope="row">'.$i.'</th>
@@ -44,7 +53,7 @@ foreach ($ventas_list1 as $value) {
     			<td>'.$tipo.'</td>
     			<td>'.$forma.'</td>
     			<td>'.$fechita.'</td>
-    			<td>'.$total.'</td>
+    			<td>'.$monto_celda.'</td>
     			<td>'.$comprobante.'</td>
     			<td><a title="Ver venta" href="ver_venta.php?id='.$value['id_venta'].'"><img src="assets/img/eye.png" /></a></td>
     		  </tr>';
@@ -244,7 +253,7 @@ foreach ($ventas_list1 as $value) {
                 // Remove the formatting to get integer data for summation
                 var intVal = function ( i ) {
                     return typeof i === 'string' ?
-                        i.replace(/[\$,]/g, '')*1 :
+                        (parseFloat(i.replace(/[\$,]/g, '')) || 0) :
                         typeof i === 'number' ?
                             i : 0;
                 };

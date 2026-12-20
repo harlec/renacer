@@ -34,6 +34,7 @@ $r = $conn->query("
     ) vp ON vp.venta = v.id_venta
     WHERE v.estado != '2'
       AND v.id_empleado IS NULL
+      AND v.consumo_propio IS NULL
       AND v.fecha_compromiso_pago IS NOT NULL
     GROUP BY v.id_venta
     HAVING total_real - pagado > 0.01

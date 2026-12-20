@@ -75,7 +75,7 @@ if ($desde !== null) {
 $sql = "
     SELECT p.categoria AS id_categoria,
            SUM(dv.cantidad) AS unidades,
-           SUM(dv.total) AS monto
+           SUM(CASE WHEN v.consumo_propio IS NULL THEN dv.total ELSE 0 END) AS monto
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     LEFT JOIN productos p ON p.id_producto = dv.producto

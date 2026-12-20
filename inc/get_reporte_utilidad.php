@@ -149,7 +149,7 @@ if ($rcomp) {
 }
 
 $sql = "
-    SELECT dv.venta AS id_venta, v.fecha_ope, v.cliente AS id_cliente,
+    SELECT dv.venta AS id_venta, v.fecha_ope, v.cliente AS id_cliente, v.consumo_propio,
            dv.producto AS id_producto, dv.id_vp,
            p.nom_prod AS producto, va.variante AS variante,
            dv.cantidad AS cantidad, dv.total AS venta,
@@ -175,6 +175,8 @@ $por_var = [];   // key producto|vp
 $por_venta = []; // key id_venta
 $t_unid = 0; $t_venta = 0; $t_costo = 0;
 $v_estimada = 0; $v_sin_costo = 0;
+// Consumo propio (retiro de los dueños): no es venta ni utilidad; se informa aparte, a costo.
+$ret_costo = 0; $ret_precio = 0; $ret_ventas = [];
 
 if ($result) {
     while ($row = $result->fetch_assoc()) {
@@ -195,6 +197,10 @@ if ($result) {
         } else {
             $costo = 0;
             $nivel = 2;
+        }
+        if (!empty($row['consumo_propio'])) {
+            $ret_costo += $costo; $ret_precio += $venta; $ret_ventas[$row['id_venta']] = true;
+            continue;
         }
         if ($nivel == 1) $v_estimada += $venta;
         if ($nivel == 2) $v_sin_costo += $venta;
@@ -294,5 +300,8 @@ echo json_encode([
         'top'         => $mejor ?: '-',
         'pct_estimada'  => $t_venta > 0 ? round($v_estimada / $t_venta * 100, 1) : 0,
         'pct_sin_costo' => $t_venta > 0 ? round($v_sin_costo / $t_venta * 100, 1) : 0,
+        'retiros_costo'  => round($ret_costo, 2),
+        'retiros_precio' => round($ret_precio, 2),
+        'retiros_n'      => count($ret_ventas),
     ],
 ], JSON_INVALID_UTF8_SUBSTITUTE | JSON_PARTIAL_OUTPUT_ON_ERROR);

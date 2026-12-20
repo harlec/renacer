@@ -71,7 +71,7 @@ function dash_cuentas_por_cobrar() {
         LEFT JOIN detalle_ventas dv ON dv.venta = v.id_venta
         LEFT JOIN clientes c ON c.id_cliente = v.cliente
         LEFT JOIN (SELECT venta, SUM(monto) AS pagado FROM venta_pagos GROUP BY venta) vp ON vp.venta = v.id_venta
-        WHERE v.estado != '2' AND v.id_empleado IS NULL AND v.fecha_compromiso_pago IS NOT NULL
+        WHERE v.estado != '2' AND v.id_empleado IS NULL AND v.consumo_propio IS NULL AND v.fecha_compromiso_pago IS NOT NULL
         GROUP BY v.id_venta
         HAVING total_real - pagado > 0.01
         ORDER BY v.fecha_compromiso_pago ASC");
@@ -96,7 +96,7 @@ function dash_clientes_recurrentes() {
     $rows = dash_q("SELECT v.cliente AS id, c.cliente AS nombre,
             COUNT(DISTINCT DATE(v.fecha)) AS dias, AVG(v.total) AS ticket, MAX(v.fecha) AS ultima
         FROM ventas v INNER JOIN clientes c ON c.id_cliente = v.cliente
-        WHERE v.estado != '2' AND v.cliente > 0 AND DATE(v.fecha) >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
+        WHERE v.estado != '2' AND v.consumo_propio IS NULL AND v.cliente > 0 AND DATE(v.fecha) >= DATE_SUB(CURDATE(), INTERVAL 90 DAY)
           AND UPPER(c.cliente) NOT IN " . DASH_CLIENTES_GENERICOS . "
         GROUP BY v.cliente HAVING dias >= 3
         ORDER BY dias DESC, ticket DESC LIMIT 6");
@@ -126,7 +126,7 @@ function dash_clientes_perdidos() {
     $rows = dash_q("SELECT v.cliente AS id, c.cliente AS nombre, c.telefono,
             COUNT(DISTINCT DATE(v.fecha)) AS dias, SUM(v.total) AS gasto
         FROM ventas v INNER JOIN clientes c ON c.id_cliente = v.cliente
-        WHERE v.estado != '2' AND v.cliente > 0
+        WHERE v.estado != '2' AND v.consumo_propio IS NULL AND v.cliente > 0
           AND DATE(v.fecha) BETWEEN DATE_SUB(CURDATE(), INTERVAL 120 DAY) AND DATE_SUB(CURDATE(), INTERVAL 31 DAY)
           AND UPPER(c.cliente) NOT IN " . DASH_CLIENTES_GENERICOS . "
         GROUP BY v.cliente HAVING dias >= 12");
@@ -172,7 +172,7 @@ function dash_ventas_7d() {
     for ($i = 6; $i >= 0; $i--) $dias[] = date('Y-m-d', strtotime("-$i days"));
     $rows = dash_q("SELECT DATE(v.fecha) AS dia, v.usuario AS uid, COALESCE(u.nombres, 'Sin nombre') AS nombre, SUM(v.total) AS monto
         FROM ventas v LEFT JOIN usuarios u ON v.usuario = u.id_usuario
-        WHERE DATE(v.fecha) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) AND v.estado != '2'
+        WHERE DATE(v.fecha) >= DATE_SUB(CURDATE(), INTERVAL 6 DAY) AND v.estado != '2' AND v.consumo_propio IS NULL
         GROUP BY DATE(v.fecha), v.usuario ORDER BY nombre");
     $vend = [];
     $por_dia = array_fill_keys($dias, []);

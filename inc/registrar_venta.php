@@ -23,6 +23,18 @@ if (isset($_POST) && !empty($_POST)) {
     $total     = $_POST['total1'];
     $id_vp     = $_POST['id_vp'];
     $es_empleado  = ($_POST['es_empleado'] ?? '0') === '1';
+    // Consumo propio de los dueños: descuenta stock pero no es ingreso (ver inc/consumo_propio.php).
+    require_once(__DIR__ . '/consumo_propio.php');
+    $es_propio    = ($_POST['es_empleado'] ?? '0') === 'propio';
+    $dueno        = $es_propio ? strtoupper(trim($_POST['dueno'] ?? '')) : '';
+    if ($es_propio && (!puede_consumo_propio($id_usuario) || !array_key_exists($dueno, CONSUMO_PROPIO_DUENOS))) {
+        ob_clean();
+        echo json_encode(['respuesta' => false, 'mensaje' => !puede_consumo_propio($id_usuario)
+            ? 'Tu usuario no puede registrar consumo propio.' : 'Selecciona el dueño que retira la mercadería.',
+            'venta_id' => null, 'error_producto_id' => null]);
+        exit;
+    }
+    if ($es_propio) $cliente = 'CONSUMO PROPIO - ' . $dueno;
     $id_empleado  = $es_empleado ? intval($_POST['id_empleado'] ?? 0) : 0;
 
     if (!empty($fecha) && !empty($id_p) && !empty($total_pre) && (!$es_empleado || $id_empleado > 0)) {
@@ -103,10 +115,10 @@ if (isset($_POST) && !empty($_POST)) {
             require_once(__DIR__ . '/cliente_helper.php');
 
             // DNI opcional (no aplica a ventas a empleados). Solo se acepta si tiene 8 dígitos.
-            $dni = $es_empleado ? '' : preg_replace('/\D+/', '', $_POST['dni_cliente'] ?? '');
+            $dni = ($es_empleado || $es_propio) ? '' : preg_replace('/\D+/', '', $_POST['dni_cliente'] ?? '');
             if (strlen($dni) !== 8) $dni = '';
             $dni_safe = $conn->real_escape_string($dni);
-            $id_elegido = $es_empleado ? 0 : intval($_POST['cliente_id'] ?? 0);
+            $id_elegido = ($es_empleado || $es_propio) ? 0 : intval($_POST['cliente_id'] ?? 0);
 
             $id_cliente = null;
             // a) cliente elegido explícitamente (del desplegable o vinculado por DNI)
@@ -166,7 +178,8 @@ if (isset($_POST) && !empty($_POST)) {
             $fecha_safe = $conn->real_escape_string($fecha);
             $total_safe = floatval($total);
             $id_empleado_sql = $id_empleado > 0 ? $id_empleado : 'NULL';
-            $conn->query("INSERT INTO ventas (fecha, fecha_ope, total, cliente, usuario, estado, id_empleado) VALUES ('$fecha_safe', '$fecha_ope', $total_safe, $id_cliente, $id_usuario, '0', $id_empleado_sql)");
+            $propio_sql = $es_propio ? "'" . $conn->real_escape_string($dueno) . "'" : 'NULL';
+            $conn->query("INSERT INTO ventas (fecha, fecha_ope, total, cliente, usuario, estado, id_empleado, consumo_propio) VALUES ('$fecha_safe', '$fecha_ope', $total_safe, $id_cliente, $id_usuario, '0', $id_empleado_sql, $propio_sql)");
             $venta_id = $conn->insert_id;
             if (!$venta_id) throw new Exception("No se pudo crear la venta");
 

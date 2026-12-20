@@ -36,6 +36,7 @@ $r = $conn->query("
       AND DATE(v.fecha_ope) = CURDATE()
       AND (c.cliente IS NULL OR UPPER(TRIM(c.cliente)) != 'FACTURA MANUAL')
       AND v.id_empleado IS NULL
+      AND v.consumo_propio IS NULL
       AND v.fecha_compromiso_pago IS NULL
     GROUP BY v.id_venta
     HAVING total_real - pagado > 0.01

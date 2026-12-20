@@ -40,7 +40,8 @@ $ids_sql = implode(',', $ventas_ids);
 $r = $conn->query("
     SELECT v.id_venta,
            COALESCE(SUM(dv.total), 0) AS total,
-           COALESCE((SELECT SUM(monto) FROM venta_pagos WHERE venta = v.id_venta), 0) AS pagado
+           COALESCE((SELECT SUM(monto) FROM venta_pagos WHERE venta = v.id_venta), 0) AS pagado,
+           MAX(v.consumo_propio) AS consumo_propio
     FROM ventas v
     LEFT JOIN detalle_ventas dv ON dv.venta = v.id_venta
     WHERE v.id_venta IN ($ids_sql)
@@ -49,6 +50,10 @@ $r = $conn->query("
 $saldos = [];
 if ($r) {
     while ($row = $r->fetch_assoc()) {
+        if (!empty($row['consumo_propio'])) {
+            echo json_encode(['ok' => false, 'mensaje' => 'La venta v-' . $row['id_venta'] . ' es consumo propio de los dueños: no se cobra']);
+            exit;
+        }
         $saldos[(int)$row['id_venta']] = round((float)$row['total'] - (float)$row['pagado'], 2);
     }
 }

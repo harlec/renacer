@@ -31,7 +31,7 @@ $r = $conn->query("
     FROM ventas v
     LEFT JOIN detalle_ventas dv ON dv.venta = v.id_venta
     LEFT JOIN clientes c ON c.id_cliente = v.cliente
-    WHERE v.estado = '0' $where_user
+    WHERE v.estado = '0' AND v.consumo_propio IS NULL $where_user
     GROUP BY v.id_venta
     ORDER BY v.fecha_ope DESC
     LIMIT 300
