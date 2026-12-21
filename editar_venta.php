@@ -81,9 +81,11 @@ foreach ($variantes_p_l as $value) {
     $ventas->where('id_marca',$value['marca']);
     $ventas_l = $ventas->get_one();
 
-    $stocktt = round($value['stockp']/$value['cantidad_vp'], 3);
+    // floatval y guarda contra 0 (en PHP 8 es error fatal; ver venta.php)
+    $cvp_num = floatval($value['cantidad_vp']);
+    $stocktt = $cvp_num > 0 ? round(floatval($value['stockp']) / $cvp_num, 3) : 0;
     $marcan = $ventas_l['marca'];
-    $precio_final = $value['precio_vp']/$value['cantidad_vp'];
+    $precio_final = $cvp_num > 0 ? floatval($value['precio_vp']) / $cvp_num : 0;
 
     $datos .='<tr> 
                 <td style="text-transform:uppercase;" class="nom_prod">'.$value['codigo_producto'].' '.$value['nom_prod'].' '.$marcan.'</td>

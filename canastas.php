@@ -38,10 +38,11 @@ if ($migrada) {
         while ($ri && $it = $ri->fetch_assoc()) {
             $cid = (int)$it['id_canasta'];
             $canastas[$cid]['items'][] = $it;
-            $canastas[$cid]['valor'] += $it['cantidad'] * $it['precio_vp'];
-            $canastas[$cid]['costo'] += $it['cantidad'] * $it['precioc_vp'];
+            // floatval: precios guardados como texto ('' o '31,00') son error fatal en PHP 8
+            $canastas[$cid]['valor'] += floatval($it['cantidad']) * floatval($it['precio_vp']);
+            $canastas[$cid]['costo'] += floatval($it['cantidad']) * floatval($it['precioc_vp']);
             $pid = (int)$it['id_producto'];
-            $necesita[$cid][$pid] = ($necesita[$cid][$pid] ?? 0) + $it['cantidad'] * ($it['cantidad_vp'] ?: 1);
+            $necesita[$cid][$pid] = ($necesita[$cid][$pid] ?? 0) + floatval($it['cantidad']) * (floatval($it['cantidad_vp']) ?: 1);
             $necesita[$cid]['_stock'][$pid] = floatval($it['stockp']);
         }
         foreach ($necesita as $cid => $prods) {
