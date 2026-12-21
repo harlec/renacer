@@ -53,7 +53,7 @@ $facturan = 0;
 	$contenido_canasta = array(); // [id_detalle] => [[cantidad, nombre], ...]
 	if ($con_canasta) {
 		try {
-			$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+			$cn = (require __DIR__ . '/inc/db_conn.php');
 			$cn->set_charset('utf8');
 			foreach ($ventas_list as $key) {
 				if (empty($key['es_canasta'])) continue;
@@ -217,7 +217,8 @@ $facturan = 0;
 		margin-top: 0.4cm;
 	}
 </style>	
-<img style="width:230px; text-align:center;" src="assets/img/logo_avasa.png">
+<?php // logo incrustado (data URI): dompdf 3 no carga rutas relativas fuera de su chroot ?>
+<img style="width:230px; text-align:center;" src="data:image/png;base64,<?= base64_encode(file_get_contents(__DIR__ . '/assets/img/logo_avasa.png')) ?>">
 <h6 style="margin-top:0px;">“Y aunque tu principio haya sido pequeño,
 Tu postrer estado será muy grande”</h6>
 <h6 style="text-align:right; margin-top:-20px;">Job 8: 7</h6>
@@ -272,9 +273,9 @@ Tu postrer estado será muy grande”</h6>
 
 <?php
 use Dompdf\Dompdf;
-$dompdf = new DOMPDF();
-$dompdf->load_html(ob_get_clean());
-$dompdf->set_paper(array(0,0,200,2000));
+$dompdf = new Dompdf();
+$dompdf->loadHtml(ob_get_clean());
+$dompdf->setPaper(array(0,0,200,2000));
 $dompdf->render();
 $pdf = $dompdf->output();
 $filename = "recibo.pdf";

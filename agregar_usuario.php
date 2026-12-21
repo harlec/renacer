@@ -1,7 +1,7 @@
 <?php
 include('inc/control.php');
 if ($_SESSION['type']=='operador') {
-	header("Location: dashboard.php");
+	header("Location: dashboard.php"); exit;
 }
 
 ?>

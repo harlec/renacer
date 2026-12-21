@@ -3,8 +3,8 @@
 
  
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', '0'); // errores al log, no a la respuesta
+ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);
 
 include('inc/sdba/sdba.php');

@@ -6,7 +6,7 @@ if ($_SESSION['type'] != 'admin') {
 	exit;
 }
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $mes = preg_match('/^\d{4}-\d{2}$/', $_GET['mes'] ?? '') ? $_GET['mes'] : date('Y-m');

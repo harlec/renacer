@@ -8,7 +8,7 @@ if (empty($_SESSION['ingress']) || $_SESSION['type'] !== 'admin') {
 }
 header('Content-Type: application/json');
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 if ($conn->connect_error) {
     ob_clean(); echo json_encode(['ok'=>false,'msg'=>'DB: '.$conn->connect_error]); exit;
 }

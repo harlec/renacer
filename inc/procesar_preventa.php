@@ -24,7 +24,7 @@ if (!$id_preventa || empty($id_detalle)) {
     exit;
 }
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 $conn->begin_transaction();
 
@@ -97,6 +97,9 @@ try {
 
     $conn->query("UPDATE preventa SET estado = '1', venta_generada = $venta_id WHERE id_preventa = $id_preventa");
 
+    // Congela el costo de cada línea (utilidad estable aunque el costo cambie después)
+    require_once __DIR__ . '/precio_historial.php';
+    costo_snapshot_venta($conn, $venta_id);
     $conn->commit();
     ob_clean();
     echo json_encode(['ok' => true, 'venta_id' => $venta_id]);

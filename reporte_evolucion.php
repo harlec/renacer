@@ -4,7 +4,7 @@ if ($_SESSION['type']=='operador') {
     header("Location: dashboard.php");
     exit;
 }
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 $anios = [];
 $r = $conn->query("SELECT DISTINCT YEAR(fecha_ope) AS a FROM ventas WHERE fecha_ope IS NOT NULL ORDER BY a DESC");

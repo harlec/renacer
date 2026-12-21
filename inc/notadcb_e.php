@@ -3,6 +3,7 @@ include('sdba/sdba.php');
 include('config_facturacion.php');
 include('nubefact_correlativo.php');
 session_start();
+require_once __DIR__ . '/auth.php';
 $usuario = $_SESSION['usuario'];
 
 //OBTENEMOS LOS PRODUCTOS
@@ -93,7 +94,7 @@ $serie = get_config('serie_nota_credito_boleta', 'BC03');
 // Verificar contra Nubefact cuál es el siguiente correlativo realmente libre para esta
 // serie, en vez de mandar "numero": null (el manual de Nubefact indica que es obligatorio,
 // y confiar en su auto-asignación es lo que probablemente causó el correlativo faltante).
-$conn_corr = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn_corr = (require __DIR__ . '/db_conn.php');
 $conn_corr->set_charset('utf8');
 $numero_esperado = numero_esperado($conn_corr, 'NB', $serie);
 $conn_corr->close();

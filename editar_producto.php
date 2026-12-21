@@ -2,12 +2,14 @@
  // include main file
 include('inc/control.php');
 if ($_SESSION['type']=='operador') {
-	header("Location: dashboard.php");
+	header("Location: dashboard.php"); exit;
 }
 
 include('inc/sdba/sdba.php');
 
-$id = $_GET['id'];
+$id = intval($_GET['id'] ?? 0);
+require_once('inc/precio_historial.php');
+$historial = precio_hist_listar($id);
 //obtnemos los datos del producto
 $ventas = Sdba::table('productos'); // creating table object
 $ventas->where('id_producto', $id);
@@ -213,7 +215,49 @@ foreach ($variantes_plist as $value) {
 												</form>
 
 
-			
+
+											</div>
+										</div>
+
+										<!-- Historial de precios (inc/precio_historial.php) -->
+										<div class="panel panel-default pa" id="historial-precios">
+											<div class="panel-heading"><strong>Historial de precios</strong>
+												<small class="text-muted">· cambios de precio de venta y de costo (últimos 60)</small></div>
+											<div class="panel-body" style="overflow-x:auto">
+											<?php if ($historial): ?>
+												<table class="table table-condensed table-hover" style="font-size:13px">
+													<thead><tr>
+														<th>Fecha</th><th>Presentación</th><th>Tipo</th>
+														<th class="text-right">Anterior</th><th class="text-right">Nuevo</th><th class="text-right">Cambio</th>
+														<th>Origen</th><th>Usuario</th>
+													</tr></thead>
+													<tbody>
+													<?php foreach ($historial as $hst):
+														$ant = $hst['precio_anterior'] !== null ? (float)$hst['precio_anterior'] : null;
+														$nue = (float)$hst['precio_nuevo'];
+														$pct = ($ant !== null && $ant > 0) ? ($nue - $ant) / $ant * 100 : null;
+														// Para el negocio: costo que sube = malo (rojo); precio de venta que sube = bueno (verde)
+														$bueno = $pct !== null && (($hst['tipo'] === 'venta') === ($pct > 0));
+														$color = $pct === null || abs($pct) < 0.05 ? '#777' : ($bueno ? '#2d7a3a' : '#c2361a');
+														$origenes = ['inicial' => 'Precio inicial', 'edicion' => 'Edición', 'canasta' => 'Canasta', 'compra' => 'Compra', 'compra_recalculo' => 'Compra'];
+														$origen_txt = $origenes[$hst['origen']] ?? $hst['origen'];
+														$presentacion = $hst['id_vp'] ? ($hst['variante'] ?: 'Variante #' . (int)$hst['id_vp']) . ($hst['cantidad_vp'] ? ' (x' . rtrim(rtrim(number_format((float)$hst['cantidad_vp'], 3, '.', ''), '0'), '.') . ')' : '') : 'Producto'; ?>
+														<tr>
+															<td style="white-space:nowrap"><?= date('d/m/Y H:i', strtotime($hst['fecha'])) ?></td>
+															<td><?= htmlspecialchars($presentacion, ENT_QUOTES, 'UTF-8') ?></td>
+															<td><span class="label <?= $hst['tipo'] === 'costo' ? 'label-warning' : 'label-info' ?>"><?= $hst['tipo'] === 'costo' ? 'Costo' : 'Venta' ?></span></td>
+															<td class="text-right"><?= $ant !== null ? 'S/ ' . number_format($ant, 2) : '—' ?></td>
+															<td class="text-right"><strong>S/ <?= number_format($nue, 2) ?></strong></td>
+															<td class="text-right" style="color:<?= $color ?>"><?= $pct === null ? '' : ($pct > 0 ? '▲ +' : '▼ ') . number_format($pct, 1) . '%' ?></td>
+															<td><?php if (strpos($hst['origen'], 'compra') === 0 && $hst['referencia']): ?><a href="ver_compra.php?id=<?= (int)$hst['referencia'] ?>">Compra #<?= (int)$hst['referencia'] ?></a><?php else: ?><?= htmlspecialchars($origen_txt, ENT_QUOTES, 'UTF-8') ?><?php endif; ?></td>
+															<td><?= htmlspecialchars($hst['usuario_nombre'] ?? '', ENT_QUOTES, 'UTF-8') ?></td>
+														</tr>
+													<?php endforeach; ?>
+													</tbody>
+												</table>
+											<?php else: ?>
+												<p class="text-muted" style="margin:0">Aún no hay cambios registrados. Desde ahora se guarda cada cambio de precio o costo (al editar el producto o al registrar una compra).</p>
+											<?php endif; ?>
 											</div>
 										</div>
 									</div>

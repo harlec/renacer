@@ -1,4 +1,8 @@
 <?php /** SDBA v.1.0.6 */
+// PHP 8.1+ cambió el modo por defecto de mysqli a lanzar excepciones; Sdba (y el resto del
+// sistema) revisan ->error a mano como en PHP 7.4. Se fija el modo de 7.4 explícitamente.
+mysqli_report(MYSQLI_REPORT_OFF);
+
 class Sdba
 {
     private static $_instance = array();
@@ -72,6 +76,9 @@ class Sdba
         if (!$this->db)
             $this->error('Connection error. Can not connect to database');
         $this->db->set_charset($dbencoding);
+        // Modo SQL permisivo, igual en cualquier servidor: el sistema inserta '' en columnas
+        // numéricas y fechas '0000-00-00', que el modo estricto (default de MySQL 5.7+/8) rechaza.
+        $this->db->query("SET SESSION sql_mode = 'NO_ENGINE_SUBSTITUTION'");
         if ($this->db->error)
             $this->error($this->db->error);
         if ($table)
@@ -226,6 +233,7 @@ class Sdba
             $table = $table ? $table : $this->table;
             $fieldvalues = array();
             $this->was_set = true;
+            $arr = $this->sin_autoincrement_vacio($arr, $table);
             reset($arr);
             $first = $arr[key($arr)];
             if (is_array($first))
@@ -320,11 +328,52 @@ class Sdba
             return $this->db->affected_rows;
         }
     }
+    // Quita la columna autoincremental cuando viene vacía ('id_x' => '' o null): así MySQL
+    // asigna el id en cualquier modo SQL (en modo estricto '' en un INT es error).
+    // Acepta una fila (campo => valor) o varias (lista de filas); en varias, solo la quita
+    // si viene vacía en todas, para no desalinear las columnas.
+    private static $ai_cols = array();
+    private function sin_autoincrement_vacio($arr, $table)
+    {
+        if (!$arr)
+            return $arr;
+        if (!array_key_exists($table, self::$ai_cols))
+        {
+            self::$ai_cols[$table] = null;
+            $r = $this->db->query("SHOW COLUMNS FROM `{$table}` WHERE `Extra` LIKE '%auto_increment%'");
+            if ($r)
+            {
+                $row = $r->fetch_assoc();
+                if ($row)
+                    self::$ai_cols[$table] = $row['Field'];
+                $r->free();
+            }
+        }
+        $ai = self::$ai_cols[$table];
+        if ($ai === null)
+            return $arr;
+        $vacio = function ($fila) use ($ai) {
+            return is_array($fila) && array_key_exists($ai, $fila) && ($fila[$ai] === '' || $fila[$ai] === null);
+        };
+        reset($arr);
+        if (is_array($arr[key($arr)]))
+        {
+            foreach ($arr as $fila)
+                if (!$vacio($fila))
+                    return $arr;
+            foreach ($arr as $k => $fila)
+                unset($arr[$k][$ai]);
+        } elseif ($vacio($arr) && count($arr) > 1)
+            unset($arr[$ai]);
+        return $arr;
+    }
+
     public function set($arr = array(), $table = false)
     {
         if (is_array($arr))
         {
             $table = $table ? $table : $this->table;
+            $arr = $this->sin_autoincrement_vacio($arr, $table);
             $fieldvalues = array();
             foreach ($arr as $key => $item)
             {
@@ -649,6 +698,7 @@ class Sdba
     {
         if (is_int($val))
             return (int)$val;
+        $val = (string)$val; // PHP 8.1+: real_escape_string(null) es deprecated (en 7.4 ya devolvía '')
         if ($not_qu)
             return $this->magic_quotes_gpc ? $val : $this->db->real_escape_string($val);
         return '\'' . ($this->magic_quotes_gpc ? $val : $this->db->real_escape_string($val)) . '\'';
@@ -847,6 +897,7 @@ class Sdba
     {
         if (is_int($val))
             return (int)$val;
+        $val = (string)$val;
         if (!$this->magic_quotes_gpc)
             return $this->db->real_escape_string($val);
         return $val;

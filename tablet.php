@@ -10,7 +10,7 @@ if (empty($_SESSION['ingress'])) {
 require_once 'inc/sdba/sdba.php';
 require_once 'inc/tablet_config.php'; // solo para constantes TABLET_STORE_*
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 // Cargar tabs y grupos desde la BD

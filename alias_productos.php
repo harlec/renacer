@@ -3,7 +3,7 @@ include('inc/control.php');
 if ($_SESSION['type'] !== 'admin') { header("Location: dashboard.php"); exit; }
 include('inc/sdba/sdba.php');
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $alias = [];

@@ -1,6 +1,7 @@
 ﻿<?php
 include('sdba/sdba.php');
 session_start();
+require_once __DIR__ . '/auth.php';
 $usuario = $_SESSION['usuario']; 
 /*
  #########################################################

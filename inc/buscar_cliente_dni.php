@@ -27,7 +27,7 @@ if (strlen($dni) !== 8) {
     exit;
 }
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 if ($conn->connect_error) {
     echo json_encode(['estado' => 'error', 'mensaje' => 'DB']);

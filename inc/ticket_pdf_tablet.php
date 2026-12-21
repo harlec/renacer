@@ -98,9 +98,9 @@ Tu postrer estado será muy grande"</h6>
 <?php
 $html = ob_get_clean();
 
-$dompdf = new DOMPDF();
-$dompdf->load_html($html);
-$dompdf->set_paper(array(0, 0, 200, 2000));
+$dompdf = new Dompdf();
+$dompdf->loadHtml($html);
+$dompdf->setPaper(array(0, 0, 200, 2000));
 $dompdf->render();
 $pdf = $dompdf->output();
 

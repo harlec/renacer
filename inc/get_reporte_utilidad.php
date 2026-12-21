@@ -15,12 +15,37 @@ if (!isset($_SESSION['id_usr'])) {
     exit;
 }
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 
 if ($conn->connect_error) {
     echo json_encode($vacio);
     exit;
+}
+
+// Costo congelado al momento de la venta (sql/add_precio_historial.sql). Si la columna aún no
+// existe, el reporte funciona como antes: con el costo vigente.
+$rcol = $conn->query("SHOW COLUMNS FROM detalle_ventas LIKE 'costo_unit'");
+$sel_costo = ($rcol && $rcol->num_rows) ? 'dv.costo_unit, dv.costo_nivel' : 'NULL AS costo_unit, NULL AS costo_nivel';
+
+// Costo de una línea. Devuelve [costo, nivel, inconsistente]. Nivel 0 = costo de la variante,
+// 1 = estimado con la última compra, 2 = sin costo. Prioridad: costo congelado en la venta.
+function costo_linea($x, $cant, $venta, $costo_compra) {
+    if ($x['costo_unit'] !== null) {
+        $costo = $cant * (float)$x['costo_unit'];
+        $nivel = (int)$x['costo_nivel'];
+        if ($nivel == 1 && $venta > 0 && $costo > $venta * 1.5) return [0, 2, true];
+        return [$costo, $nivel, false];
+    }
+    $cvp = (float)$x['cantidad_vp']; $pcvp = (float)$x['precioc_vp'];
+    if ($pcvp > 0) return [$cant / ($cvp > 0 ? $cvp : 1) * $pcvp, 0, false];
+    if (isset($costo_compra[$x['id_producto']])) {
+        $costo = $cant * $costo_compra[$x['id_producto']];
+        // Estimado absurdo (compra registrada en otra unidad, producto borrado...): se descarta.
+        if ($venta > 0 && $costo > $venta * 1.5) return [0, 2, true];
+        return [$costo, 1, false];
+    }
+    return [0, 2, false];
 }
 
 // Detalle de UNA venta (se pide al hacer clic en "+": así el listado no arrastra todas las líneas).
@@ -31,7 +56,7 @@ if (($_GET['vista'] ?? '') === 'detalle') {
     $ids = [];
     $r = $conn->query("
         SELECT dv.producto AS id_producto, p.nom_prod AS producto, va.variante AS variante,
-               dv.cantidad, dv.total AS venta, vp.cantidad_vp, vp.precioc_vp
+               dv.cantidad, dv.total AS venta, vp.cantidad_vp, vp.precioc_vp, $sel_costo
         FROM detalle_ventas dv
         LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
         LEFT JOIN variantes va ON va.id_variante = vp.variante_vp
@@ -53,14 +78,8 @@ if (($_GET['vista'] ?? '') === 'detalle') {
     }
     foreach ($rows as $x) {
         $cant = (float)$x['cantidad']; $venta = (float)$x['venta'];
-        $cvp = (float)$x['cantidad_vp']; $pcvp = (float)$x['precioc_vp'];
-        if ($pcvp > 0)                                { $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp; $marca = ''; }
-        elseif (isset($cc[$x['id_producto']]))        {
-            $costo = $cant * $cc[$x['id_producto']]; $marca = ' *';
-            // Estimado absurdo (compra registrada en otra unidad, etc.): no se usa.
-            if ($venta > 0 && $costo > $venta * 1.5) { $costo = 0; $marca = ' **'; }
-        }
-        else                                          { $costo = 0;                                     $marca = ' **'; }
+        [$costo, $nivel] = costo_linea($x, $cant, $venta, $cc);
+        $marca = $nivel == 1 ? ' *' : ($nivel == 2 ? ' **' : '');
         $nombre = strtoupper($x['producto'] ?: 'PRODUCTO #' . $x['id_producto']);
         if ($x['variante']) $nombre .= ' - ' . strtoupper($x['variante']);
         $lineas[] = [$nombre . $marca, round($cant, 2), round($venta, 2), round($costo, 2), round($venta - $costo, 2),
@@ -122,7 +141,10 @@ $desde_safe = $conn->real_escape_string($desde);
 $hasta_safe = $conn->real_escape_string($hasta);
 
 // ---------------------------------------------------------------------------
-// COSTO DE CADA LÍNEA (en orden de confianza)
+// COSTO DE CADA LÍNEA (en orden de confianza) — ver costo_linea() arriba
+//  *) Si la línea tiene costo congelado (detalle_ventas.costo_unit, ventas desde la migración
+//     add_precio_historial.sql) se usa ese: la utilidad de un periodo cerrado ya no cambia.
+//     Para ventas anteriores, se calcula en vivo con estas reglas:
 //  0) Variante de la línea con precio de compra cargado (precioc_vp):
 //       costo = cantidad / cantidad_vp * precioc_vp
 //     (dv.cantidad está en unidades BASE —lo que descuenta stock—, y precioc_vp es el
@@ -153,7 +175,7 @@ $sql = "
            dv.producto AS id_producto, dv.id_vp,
            p.nom_prod AS producto, va.variante AS variante,
            dv.cantidad AS cantidad, dv.total AS venta,
-           vp.id_vp AS vp_existe, p.id_producto AS p_existe, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp
+           vp.id_vp AS vp_existe, p.id_producto AS p_existe, vp.cantidad_vp, vp.precio_vp, vp.precioc_vp, $sel_costo
     FROM detalle_ventas dv
     JOIN ventas v ON v.id_venta = dv.venta
     LEFT JOIN variante_p vp ON vp.id_vp = dv.id_vp
@@ -184,20 +206,7 @@ if ($result) {
         $venta = (float)$row['venta'];
         $cvp = (float)$row['cantidad_vp'];
         $pcvp = (float)$row['precioc_vp'];
-        $incons = false;
-
-        if ($pcvp > 0) {
-            $costo = $cant / ($cvp > 0 ? $cvp : 1) * $pcvp;
-            $nivel = 0;
-        } elseif (isset($costo_compra[$row['id_producto']])) {
-            $costo = $cant * $costo_compra[$row['id_producto']];
-            $nivel = 1;
-            // Estimado absurdo (compra registrada en otra unidad, producto borrado...): se descarta.
-            if ($venta > 0 && $costo > $venta * 1.5) { $costo = 0; $nivel = 2; $incons = true; }
-        } else {
-            $costo = 0;
-            $nivel = 2;
-        }
+        [$costo, $nivel, $incons] = costo_linea($row, $cant, $venta, $costo_compra);
         if (!empty($row['consumo_propio'])) {
             $ret_costo += $costo; $ret_precio += $venta; $ret_ventas[$row['id_venta']] = true;
             continue;

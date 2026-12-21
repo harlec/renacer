@@ -1,12 +1,12 @@
 <?php
 include('inc/control.php');
 if ($_SESSION['type']=='operador') {
-	header("Location: dashboard.php");
+	header("Location: dashboard.php"); exit;
 }
 
 $id_detalle = intval($_GET['id_detalle'] ?? 0);
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $r = $conn->query("

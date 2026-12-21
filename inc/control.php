@@ -1,14 +1,16 @@
 <?php
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) session_start();
 
-if ($_SESSION['ingress']== true) {
+if (!empty($_SESSION['ingress'])) {
 
 	$usuario = $_SESSION['usuario'];
-	
+
 }
 else{
+	// Sin exit, PHP seguía generando la página completa (con sus datos) después de la redirección.
 	header("Location: index.html");
+	exit;
 }
 
 function menu($i){

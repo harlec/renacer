@@ -62,7 +62,7 @@ foreach ($variantes_p_l as $value) {
 // Recetas de las canastas: lo que lleva cada una, para poder quitar/cambiar productos al vender.
 $recetas_canasta = array();
 try {
-	$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+	$cn = (require __DIR__ . '/inc/db_conn.php');
 	$cn->set_charset('utf8');
 	$rr = $cn->query("SELECT ci.id_item, ci.id_canasta, ci.id_vp, ci.cantidad, p.nom_prod, v.variante, vp.cantidad_vp, vp.precio_vp
 	                  FROM canasta_items ci

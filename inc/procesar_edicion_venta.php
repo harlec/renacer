@@ -9,6 +9,7 @@ ini_set('display_errors', '0'); // Ocultar errores en producción
 error_reporting(E_ALL);
 
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin();
 $id_usuario = $_SESSION['id_usr']; 
 $tienda = $_SESSION['tienda'];
 
@@ -49,7 +50,7 @@ if (isset($_POST) && !empty($_POST)) {
                 // Si es un consumo de abarrotes de un empleado (ver inc/registrar_venta.php),
                 // el movimiento y sus cuotas deben seguir al total de la venta. Si alguna cuota
                 // ya se descontó en una planilla no se puede editar (mismo criterio que anular).
-                $conn_mov = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+                $conn_mov = (require __DIR__ . '/db_conn.php');
                 $conn_mov->set_charset('utf8');
                 $id_venta_int = (int) $id_venta;
                 $rm  = $conn_mov->query("SELECT id_movimiento FROM movimientos_empleado WHERE id_venta = $id_venta_int");
@@ -146,6 +147,10 @@ if (isset($_POST) && !empty($_POST)) {
                     $productos_tabla->update(array('stockp' => $nuevo_stock));
                 }
                 
+                // Costo congelado de las líneas actuales, para conservarlo al re-insertarlas
+                require_once __DIR__ . '/precio_historial.php';
+                $costos_previos = costo_leer_venta(ph_conn(), $id_venta);
+
                 // PASO 2: Eliminar detalle actual
                 $detalle_eliminar = Sdba::table('detalle_ventas');
                 $detalle_eliminar->where('venta', $id_venta);
@@ -216,7 +221,11 @@ if (isset($_POST) && !empty($_POST)) {
                     );
                     $detalle_ventas->insert($data_detalle);
                 }
-                
+
+                // Las líneas que ya existían conservan su costo original; las nuevas toman el vigente
+                costo_restaurar_venta(ph_conn(), $id_venta, $costos_previos);
+                costo_snapshot_venta(ph_conn(), $id_venta);
+
                 // PASO 4: Actualizar venta
                 $ventas = Sdba::table('ventas');
                 $ventas->where('id_venta', $id_venta);

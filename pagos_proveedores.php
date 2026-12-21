@@ -2,7 +2,7 @@
 include('inc/control.php');
 include_once('inc/medios_pago.php');
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $desde = $_GET['desde'] ?? date('Y-m-01');

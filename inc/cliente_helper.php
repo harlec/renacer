@@ -5,7 +5,7 @@
 
 function cliente_conn_helper()
 {
-    $c = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+    $c = (require __DIR__ . '/db_conn.php');
     $c->set_charset('utf8');
     return $c;
 }

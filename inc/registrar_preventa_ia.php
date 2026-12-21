@@ -10,7 +10,7 @@ if (!isset($_SESSION['ingress']) || $_SESSION['ingress'] !== true) {
 
 require_once __DIR__ . '/ia_helper.php';
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 
 $clienteNombre = strtoupper(trim($_POST['cliente'] ?? ''));

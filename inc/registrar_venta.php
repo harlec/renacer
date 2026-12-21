@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/auth.php';
 $id_usuario = $_SESSION['id_usr'];
 
 header('Content-Type: application/json');
@@ -39,7 +40,7 @@ if (isset($_POST) && !empty($_POST)) {
 
     if (!empty($fecha) && !empty($id_p) && !empty($total_pre) && (!$es_empleado || $id_empleado > 0)) {
 
-        $conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+        $conn = (require __DIR__ . '/db_conn.php');
         $conn->set_charset('utf8');
         $conn->begin_transaction();
 
@@ -252,6 +253,9 @@ if (isset($_POST) && !empty($_POST)) {
                 $conn->query("INSERT INTO movimiento_cuotas (id_movimiento, numero_cuota, monto) VALUES ($id_movimiento, $cuotas, $ultimo_monto)");
             }
 
+            // Congela el costo de cada línea (utilidad estable aunque el costo cambie después)
+            require_once __DIR__ . '/precio_historial.php';
+            costo_snapshot_venta($conn, $venta_id);
             $conn->commit();
             $respuestaOk = true;
             $mensajeError = 'entro';

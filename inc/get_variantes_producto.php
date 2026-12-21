@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/auth.php';
 include('sdba/sdba.php');
 
 $producto = intval($_GET['producto'] ?? 0);

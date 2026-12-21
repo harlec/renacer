@@ -3,7 +3,7 @@ include('inc/control.php');
 
 $id_preventa = (int)($_GET['id'] ?? 0);
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $stmt = $conn->prepare("

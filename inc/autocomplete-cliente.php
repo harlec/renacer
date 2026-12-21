@@ -2,7 +2,7 @@
 session_start();
 if (!isset($_SESSION['id_usr'])) { echo '[]'; exit; }
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 
 require_once(__DIR__ . '/cliente_helper.php');

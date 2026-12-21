@@ -2,6 +2,7 @@
 include('sdba/sdba.php');
 include('config_facturacion.php');
 session_start();
+require_once __DIR__ . '/auth.php';
 header('Content-Type: application/json');
 
 $id = $_POST['id'];

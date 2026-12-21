@@ -50,7 +50,8 @@ if (isset($_POST) && !empty($_POST)) {
 	$id_p = $_POST['id_pro'];
 	$unidad= $_POST['unidad'];
 	$precio = $_POST['precio'];
-	$cantidad = $_POST['cantidad'];
+	// floatval: en PHP 8 una cantidad vacía ('') en una operación aritmética es error fatal
+	$cantidad = array_map('floatval', (array)($_POST['cantidad'] ?? []));
 	$id_vp_arr = isset($_POST['id_vp']) ? $_POST['id_vp'] : array();
 	//$monto = $_POST['monto'];
 	$total = $_POST['total'];
@@ -106,8 +107,13 @@ if (isset($_POST) && !empty($_POST)) {
 				}
 			}
 
+			// Historial de costos: foto de los precios de cada producto antes de que la compra los cambie
+			require_once __DIR__ . '/precio_historial.php';
+			$precios_antes = [];
+			foreach (array_unique(array_map('intval', $id_p)) as $pid) $precios_antes[$pid] = precio_hist_foto($pid);
+
 			//guardamos en tabla detalle de compra
-			for ($i=0; $i < count($id_p) ; $i++) { 
+			for ($i=0; $i < count($id_p) ; $i++) {
 				if ($unidad[$i]=='TNE') {
 					$cantidad1 = $cantidad[$i]*50;
 				} elseif (!empty($id_vp_arr[$i])) {
@@ -127,8 +133,9 @@ if (isset($_POST) && !empty($_POST)) {
 				$stock->where('producto',$id_p[$i]);
 				$stock->order_by('id_stock','desc');
 				$stockl = $stock->get_one();
-				$cstock = isset($stockl['stockt']) ? (int)$stockl['stockt'] : 0;
-				$stocktot = $cstock + $cantidad1;
+				// floatval, no (int): los productos por kilo tienen stock con decimales
+				$cstock = isset($stockl['stockt']) ? floatval($stockl['stockt']) : 0;
+				$stocktot = round($cstock + floatval($cantidad1), 3);
 
 				$motivo = 'c-'.$venta_id;
 				$datas = array('id_stock'=>'','producto'=>$id_p[$i],'ingreso'=>$cantidad1,'motivo'=>$motivo,'stock'=>$stocktot,'fv'=>'','stockt'=>$stocktot,'fecha'=>$fecha, 'estado'=>'0');
@@ -177,6 +184,10 @@ if (isset($_POST) && !empty($_POST)) {
 						}
 					}
 				}
+			}
+
+			foreach ($precios_antes as $pid => $antes) {
+				precio_hist_comparar($pid, $antes, precio_hist_foto($pid), 'compra', $venta_id);
 			}
 
 	}

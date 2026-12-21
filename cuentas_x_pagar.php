@@ -5,7 +5,7 @@ include('inc/sdba/sdba.php'); // include main file
 
 // Igual criterio que antes: el saldo se calcula desde los pagos registrados
 // (compra_pagos), no desde un campo "pagado" en compras.
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $hoy = date('Y-m-d');

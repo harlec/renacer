@@ -23,7 +23,7 @@ $es_admin   = ($_SESSION['type'] ?? '') === 'admin';
 $accion     = $_REQUEST['accion'] ?? '';
 $id         = intval($_REQUEST['id'] ?? 0);
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 
 /** Suma (delta > 0) o resta (delta < 0) stock a un producto y deja el movimiento en `stock`. */
@@ -128,6 +128,10 @@ try {
         $costo = round($costo, 2);
         $nombre_s = $conn->real_escape_string($nombre);
 
+        // Historial de precios: foto antes de guardar (solo al editar una canasta existente)
+        require_once __DIR__ . '/precio_historial.php';
+        $precios_antes = $id > 0 ? precio_hist_foto($id) : null;
+
         $conn->begin_transaction();
         if ($id > 0) {
             $c = canasta($conn, $id, true);
@@ -178,6 +182,7 @@ try {
                           VALUES ($id_canasta, {$it['id_producto']}, {$it['id_vp']}, {$it['cantidad']})");
         }
         $conn->commit();
+        if ($precios_antes) precio_hist_comparar($id_canasta, $precios_antes, precio_hist_foto($id_canasta), 'canasta');
         responder(true, 'Canasta guardada.', ['id' => $id_canasta]);
 
     case 'armar':

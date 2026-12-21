@@ -25,7 +25,7 @@ $ocultar_comp = $es_propio ? 'ocultar' : $ocultar;
 // Cambios hechos a canastas en esta venta (quitado / agregado), agrupados por línea de detalle
 $cambios_canasta = array();
 try {
-	$cn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+	$cn = (require __DIR__ . '/inc/db_conn.php');
 	$cn->set_charset('utf8');
 	$rcc = $cn->query("SELECT d.id_detalle, d.tipo, d.cantidad, p.nom_prod, v.variante
 	                   FROM detalle_venta_canasta d

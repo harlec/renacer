@@ -1,10 +1,11 @@
 <?php
 
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', '0'); // errores al log, no a la respuesta
+ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);
 
 session_start();
+require_once __DIR__ . '/auth.php';
 $id_usuario = $_SESSION['id_usr']; 
 $tienda = $_SESSION['tienda'];
 
@@ -20,7 +21,8 @@ if (isset($_POST) && !empty($_POST)) {
 	$destino = $_POST['destino'];
 
 	$id_p = $_POST['id_pro'];
-	$cantidad = $_POST['cantidad'];
+	// floatval: en PHP 8 una cantidad vacía ('') en una operación aritmética es error fatal
+	$cantidad = array_map('floatval', (array)($_POST['cantidad'] ?? []));
 	$origen = $_POST['origen'];
 	$respuestaOk = true;
 	//guardamos en tabla ventas
@@ -54,7 +56,7 @@ if (isset($_POST) && !empty($_POST)) {
 				$stock->where('producto',$id_p[$i])->and_where('tienda =',$origen[$i]);
 				$stock->order_by('id_stock','desc');
 				$stockl = $stock->get_one();
-				$cstock = $stockl['stock'];
+				$cstock = floatval($stockl['stock'] ?? 0);
 				$nstock = $cstock - $cantidad[$i];
 				$motivo = 'mo-'.$venta_id;
 				$datas = array('id_stock'=>'','producto'=>$id_p[$i],'egreso'=>$cantidad[$i],'motivo'=>$motivo,'stock'=>$nstock,'tienda'=>$origen[$i],'fecha'=>$fecha, 'estado'=>'0');
@@ -66,7 +68,7 @@ if (isset($_POST) && !empty($_POST)) {
 				$stock->where('producto',$id_p[$i])->and_where('tienda =',$destino);
 				$stock->order_by('id_stock','desc');
 				$stockl = $stock->get_one();
-				$cstock = $stockl['stock'];
+				$cstock = floatval($stockl['stock'] ?? 0);
 				$nstock = $cstock + $cantidad[$i];
 				$motivo = 'md-'.$venta_id;
 

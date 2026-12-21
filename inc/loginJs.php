@@ -1,6 +1,6 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
+ini_set('display_errors', '0'); // errores al log, no a la respuesta
+ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);
 session_start();
 
@@ -15,8 +15,6 @@ if (isset($_POST) && !empty($_POST)) {
 		$pwd = $_POST['pass'];
 		$pepper = 'c1isvFdxMDdmjOlvxpecFw';
 		$pass = hash_hmac("sha256", $pwd, $pepper);
-		// $usuario = 'harlec';
-		// $pass = 'ikm169uhn';
 
 		$users = Sdba::table('usuarios');
 		$users->where('usuario', $usuario)->and_where('clave =',$pass);
@@ -25,6 +23,7 @@ if (isset($_POST) && !empty($_POST)) {
 		if ($user_list) {
 			$respuestaOk = true;
 			$mensajeError = 'Bienvenido '.$user_list['nombres'];
+			session_regenerate_id(true); // nuevo id de sesión al entrar (evita fijación de sesión)
 			$_SESSION['usuario']  = $usuario;
 			$_SESSION['ingress']  = true;
 			$_SESSION['nombres']  = $user_list['nombres'];

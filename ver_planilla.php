@@ -1,12 +1,12 @@
 <?php
 include('inc/control.php');
 if ($_SESSION['type']=='operador') {
-	header("Location: dashboard.php");
+	header("Location: dashboard.php"); exit;
 }
 
 $id_periodo = intval($_GET['id'] ?? 0);
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $rp = $conn->query("SELECT id_periodo, fecha_inicio, fecha_fin, dias, estado FROM planilla_periodos WHERE id_periodo = $id_periodo");

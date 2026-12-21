@@ -5,7 +5,7 @@
 include('inc/control.php');
 include('inc/sdba/sdba.php');
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $datos = '';

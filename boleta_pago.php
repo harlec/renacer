@@ -12,7 +12,7 @@ use Dompdf\Dompdf;
 
 $id_detalle = intval($_GET['id_detalle'] ?? 0);
 
-$conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+$conn = (require __DIR__ . '/inc/db_conn.php');
 $conn->set_charset('utf8');
 
 $r = $conn->query("
@@ -239,8 +239,8 @@ ob_start();
 $html = ob_get_clean();
 
 $dompdf = new Dompdf();
-$dompdf->set_paper('A4', 'landscape');
-$dompdf->load_html($html);
+$dompdf->setPaper('A4', 'landscape');
+$dompdf->loadHtml($html);
 $dompdf->render();
 
 $nombreArchivo = 'boleta_' . preg_replace('/[^A-Za-z0-9_]/', '_', $nombreCompleto) . '.pdf';

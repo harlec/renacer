@@ -15,7 +15,7 @@ $mensajeError = 'Error en el proceso';
 $id = intval($_GET['id'] ?? 0);
 
 if ($id > 0) {
-    $conn = new mysqli('localhost', 'admin_renacer', 'ikm169uhn', 'admin_renacer');
+    $conn = (require __DIR__ . '/db_conn.php');
     $conn->set_charset('utf8');
     $conn->begin_transaction();
 

@@ -1,5 +1,6 @@
 <?php
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin();
 
 include('sdba/sdba.php'); // include main file
 
