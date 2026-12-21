@@ -979,7 +979,10 @@ class Sdba
                     $where .= " `{$w['table']}`.`{$w['field']}` {$w['operator']} (" . implode(',', $w['value']) . ') ';
                 } else
                 {
-                    $w['value'] = $w['no_quotes'] ? $w['value'] : '\'' . $w['value'] . '\'';
+                    // SEGURIDAD: antes el valor iba sin escapar ('\'' . $valor . '\''), así que cualquier
+                    // ->where('campo', $_POST[...]) era inyección SQL (incluido el login). Ahora se escapa
+                    // igual que en insert/update/IN. no_quotes (sin uso en el sistema) sigue crudo a propósito.
+                    $w['value'] = $w['no_quotes'] ? $w['value'] : '\'' . $this->sys_esc($w['value']) . '\'';
                     if ($w['operator'])
                         $where .= " `{$w['table']}`.`{$w['field']}` {$w['operator']} {$w['value']} ";
                     else
