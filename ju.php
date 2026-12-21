@@ -1,3 +1,4 @@
+<?php include('inc/control.php'); // sesión obligatoria: genera el ZIP de comprobantes de clientes ?>
 <h1>Se esta generando el ZIP espere un momento...</h1>
 <?php
 

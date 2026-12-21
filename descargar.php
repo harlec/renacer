@@ -1,6 +1,5 @@
-
-
 <?php
+include('inc/control.php'); // sesión obligatoria: descarga los comprobantes de clientes
 
 ini_set('display_errors', '0'); // errores al log, no a la respuesta
 ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
