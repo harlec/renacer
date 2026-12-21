@@ -31,6 +31,16 @@ $mensajeError = 'hasta aca bien';
 	$preciocv = $_POST['preciocv'] ?? [];
 	$fecha = date("Y-m-d");
 
+	// Precios y cantidades: '31,00' -> '31.00'; rechaza lo ambiguo ('3.5.00') antes de guardar nada
+	require_once __DIR__ . '/numero.php';
+	$errores = [];
+	$precio_v  = num_campo($precio_v, 'Precio de venta', $errores);
+	$precio_c  = num_campo($_POST['precio_c'] ?? '', 'Precio de compra', $errores);
+	$cantidadv = num_lista($cantidadv, 'Cantidad de la presentación', $errores);
+	$preciov   = num_lista($preciov, 'Precio de la presentación', $errores);
+	$preciocv  = num_lista($preciocv, 'Costo de la presentación', $errores);
+	if ($errores) num_rechazar($errores);
+
 	$respuestaOk = true;
 	require_once __DIR__ . '/precio_historial.php';
 	$precios_antes = precio_hist_foto($id);
@@ -38,7 +48,7 @@ $mensajeError = 'hasta aca bien';
 
 			$ventas = Sdba::table('productos');
 			$ventas->where('id_producto', $id);
-			$data = array('nom_prod'=>$nombre,'codigo_producto'=>'','precio_venta'=>$precio_v,'precio_compra'=>$_POST['precio_c'] ?? '','unidad_prod'=>$unidad,'categoria'=>$categoria);
+			$data = array('nom_prod'=>$nombre,'codigo_producto'=>'','precio_venta'=>$precio_v,'precio_compra'=>$precio_c,'unidad_prod'=>$unidad,'categoria'=>$categoria);
 			$ventas->update($data);
 
 			//insertamos las variantes

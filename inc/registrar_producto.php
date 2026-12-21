@@ -32,10 +32,21 @@ $mensajeError = 'hasta aca bien';
 	$cantidadv = $_POST['cantidadv'];
 	$preciov = $_POST['preciov'];
 	$preciocv = $_POST['preciocv'] ?? [];
+
+	// Precios y cantidades: '31,00' -> '31.00'; rechaza lo ambiguo ('3.5.00') antes de guardar nada
+	require_once __DIR__ . '/numero.php';
+	$errores = [];
+	$precio_v  = num_campo($precio_v, 'Precio de venta', $errores);
+	$precio_c  = num_campo($_POST['precio_c'] ?? '', 'Precio de compra', $errores);
+	$stockn    = num_campo($stockn, 'Stock inicial', $errores);
+	$cantidadv = num_lista($cantidadv, 'Cantidad de la presentación', $errores);
+	$preciov   = num_lista($preciov, 'Precio de la presentación', $errores);
+	$preciocv  = num_lista($preciocv, 'Costo de la presentación', $errores);
+	if ($errores) num_rechazar($errores);
 	//guardamos en tabla ventas
 			
 			$ventas = Sdba::table('productos');
-			$data = array('id_producto'=>'','cod_sunat'=> '','serie'=>'','nom_prod'=>$nombre,'codigo_producto'=>'','unidad_prod'=>$unidad,'categoria'=>$categoria,'precio_venta'=>$precio_v,'precio_compra'=>$_POST['precio_c'] ?? '','stockp'=>$stockn,'exonerada'=>'no','proveedor'=>'1','estado'=>'1');
+			$data = array('id_producto'=>'','cod_sunat'=> '','serie'=>'','nom_prod'=>$nombre,'codigo_producto'=>'','unidad_prod'=>$unidad,'categoria'=>$categoria,'precio_venta'=>$precio_v,'precio_compra'=>$precio_c,'stockp'=>$stockn,'exonerada'=>'no','proveedor'=>'1','estado'=>'1');
 			$ventas->insert($data);
 			$venta_id = $ventas->insert_id();
 			$variantes = Sdba::table('variante_p');
