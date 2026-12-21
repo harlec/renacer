@@ -167,6 +167,47 @@ a.esc-kpi:hover{border-color:#d9481c}
 .esc-stock.red{background:var(--danger-bg);color:var(--danger)}
 .esc-empty{padding:18px 0;text-align:center;color:var(--muted-2);font-size:12.5px}
 
+/* ── Top clientes (top_clientes.php) ── */
+.esc-filters{flex-direction:row;flex-wrap:wrap;align-items:center;gap:14px 22px}
+.esc-filters .grp{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.esc-filters .lbl{font-size:12px;color:var(--muted)}
+.esc-filters .rango{display:inline-flex;align-items:center;gap:6px}
+.esc-filters .chk{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--ink-2);font-weight:400;margin:0;cursor:pointer}
+.esc-seg label{margin:0;font-weight:400;cursor:pointer;position:relative}
+.esc-seg label input{position:absolute;opacity:0;pointer-events:none}
+.esc-seg label span{display:flex;align-items:center;gap:5px;padding:3px 10px;font-size:11.5px;border-radius:6px;color:var(--muted)}
+.esc-seg label input:checked+span{background:#fff;color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.08)}
+.esc-seg label input:focus-visible+span{outline:2px solid var(--primary)}
+.esc-seg.lg label span{padding:6px 12px;font-size:12.5px}
+.esc-input{font-family:inherit;font-size:13px;border:1px solid var(--border-strong);border-radius:10px;padding:5px 10px;background:#fff;color:var(--ink);height:32px}
+.esc-input.num{width:84px;font-family:var(--mono)}
+.esc-btn{display:inline-flex;align-items:center;gap:6px;border:0;border-radius:10px;padding:7px 14px;background:var(--primary);color:#fff;font-size:12.5px;font-weight:500;cursor:pointer}
+.esc-btn:hover{filter:brightness(.95)}
+.esc-btn.ghost{background:var(--track);color:var(--ink-2);padding:5px 10px}
+.esc-filters .esc-btn{margin-left:auto}
+.esc-table-wrap{overflow-x:auto;margin:0 -4px}
+.esc-table{width:100%;border-collapse:collapse;font-size:12.5px}
+.esc-table th{font-size:11px;font-weight:500;color:var(--muted);text-align:left;padding:6px 8px;border-bottom:1px solid var(--border);white-space:nowrap;position:sticky;top:0;background:#fff}
+.esc-table th a{color:var(--muted)!important}
+.esc-table th a.on{color:var(--ink)!important;font-weight:600}
+.esc-table th a.on::after{content:' ↓'}
+.esc-table td{padding:8px;border-top:1px solid var(--row-line);vertical-align:middle;white-space:nowrap}
+.esc-table tbody tr:first-child td{border-top:0}
+.esc-table tbody tr:hover{background:#faf8f6}
+.esc-table .r{text-align:right}
+.esc-table .n{font-family:var(--mono);font-size:11px;color:var(--muted-2);width:28px}
+.esc-table .mono{font-family:var(--mono)}
+.esc-table .muted{color:var(--muted-2)}
+.esc-table .b{font-weight:600}
+.esc-table .cli{min-width:220px;max-width:340px;white-space:normal}
+.esc-table .cli .nm{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-transform:uppercase;color:var(--ink)!important}
+.esc-table .cli .nm:hover{color:var(--link)!important}
+.esc-table .cli .tr{height:3px;background:var(--track);border-radius:2px;overflow:hidden;margin:4px 0 2px}
+.esc-table .cli .tr i{display:block;height:100%;border-radius:2px;background:oklch(0.62 0.12 230)}
+.esc-table .esc-note{font-size:11px}
+.esc-table .esc-note.warn{color:var(--danger-strong)}
+.esc-table .esc-vbars i{width:6px}
+
 @media (max-width:767px){
   .esc-header{padding:0 12px;gap:10px}
   .esc-brand{display:none}

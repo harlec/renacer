@@ -359,6 +359,8 @@ $js = [
                     </div>
                 <?php endforeach; if (!$recurrentes): ?><div class="esc-empty">Sin datos suficientes</div><?php endif; ?>
             </div>
+            <?php $url_top = 'top_clientes.php?modo=mes&anio=' . substr($mes_filtro, 0, 4) . '&mes=' . substr($mes_filtro, 5, 2) . '&top=10'; ?>
+            <a class="esc-more" id="moreCli" href="<?= h($url_top) ?>&orden=monto" data-base="<?= h($url_top) ?>">Ver top clientes (10, 50, 100…) →</a>
         </section>
 
         <section class="esc-card" style="flex:1 1 360px">
@@ -554,7 +556,10 @@ $js = [
     }
     seg('segProd', k => { orden = k; pintarProd(); });
     seg('segCuentas', k => { $('cuentas-pagar').classList.toggle('esc-hide', k !== 'pagar'); $('cuentas-cobrar').classList.toggle('esc-hide', k !== 'cobrar'); });
-    seg('segCli', k => { $('cliTop').classList.toggle('esc-hide', k !== 'top'); $('cliFreq').classList.toggle('esc-hide', k !== 'freq'); });
+    seg('segCli', k => {
+        $('cliTop').classList.toggle('esc-hide', k !== 'top'); $('cliFreq').classList.toggle('esc-hide', k !== 'freq');
+        $('moreCli').href = $('moreCli').dataset.base + '&orden=' + (k === 'freq' ? 'freq' : 'monto');
+    });
     pintarProd();
 })();
 </script>
