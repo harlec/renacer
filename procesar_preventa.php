@@ -121,7 +121,7 @@ $ya_procesada = $preventa['estado'] !== '0';
 															<option value="">-- elegir --</option>
 															<?php foreach ($linea['variantes'] as $v): ?>
 															<option value="<?php echo $v['id_vp']; ?>" data-precio="<?php echo $v['precio_vp']; ?>">
-																<?php echo htmlspecialchars($v['variante']); ?> (<?php echo $v['cantidad_vp']; ?>) — S/ <?php echo number_format($v['precio_vp'], 2); ?>
+																<?php echo htmlspecialchars($v['variante']); ?> (<?php echo $v['cantidad_vp']; ?>) — S/ <?php echo number_format(floatval($v['precio_vp']), 2); ?>
 															</option>
 															<?php endforeach; ?>
 														</select>

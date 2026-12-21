@@ -60,7 +60,7 @@ $facturan = 0;
 		$tot = $tot + $key['total'];
 		$mostrar_de_venta .= '<tr>
 								<td>['.$key["cantidad"].']'.$key['nom_prod'].'</td>
-								<td style="text-align: right;" >'.number_format($key['precio_venta'],2,'.',',').'</td>
+								<td style="text-align: right;" >'.number_format(floatval($key['precio_venta']),2,'.',',').'</td>
 								<td style="text-align: right;"  > '.number_format($key["total"],2,'.',',').'</td>
 							</tr>';
 		$i++;
@@ -78,6 +78,7 @@ $facturan = 0;
 	thead th{
 		font-size: 10px;
 		font-weight: bold;
+		text-align: left; /* dompdf 3 centra los th por defecto */
 	}
 	tbody td{
 		font-size: 10px;

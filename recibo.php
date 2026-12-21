@@ -207,6 +207,7 @@ $facturan = 0;
 	thead th{
 		font-size: 9px;
 		font-weight: bold;
+		text-align: left; /* dompdf 3 centra los th por defecto */
 	}
 	tbody td{
 		font-size: 9px;

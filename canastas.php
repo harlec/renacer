@@ -23,7 +23,13 @@ if ($migrada) {
     $r = $conn->query("SELECT p.id_producto, p.nom_prod, p.stockp, p.estado, p.precio_compra,
                               (SELECT precio_vp FROM variante_p WHERE producto_vp = p.id_producto ORDER BY id_vp LIMIT 1) AS precio
                        FROM productos p WHERE p.es_canasta = 1 ORDER BY p.estado DESC, p.nom_prod");
-    while ($r && $row = $r->fetch_assoc()) $canastas[(int)$row['id_producto']] = $row + ['items' => [], 'valor' => 0, 'costo' => 0, 'posibles' => null];
+    while ($r && $row = $r->fetch_assoc()) {
+        // precio_vp se guarda como texto ('' / '31,00'): número desde aquí, para que las cuentas
+        // y number_format de abajo no den error fatal en PHP 8
+        $row['precio'] = floatval($row['precio']);
+        $row['stockp'] = floatval($row['stockp']);
+        $canastas[(int)$row['id_producto']] = $row + ['items' => [], 'valor' => 0, 'costo' => 0, 'posibles' => null];
+    }
 
     if ($canastas) {
         $ids = implode(',', array_keys($canastas));

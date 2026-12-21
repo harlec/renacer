@@ -28,7 +28,7 @@ $mensajeError = 'hasta aca bien';
 	$respuestaOk = true;
 	$fecha = date("Y-m-d");
 
-	$variante = $_POST['variante'];
+	$variante = (array)($_POST['variante'] ?? []); // (array): count(null) es error fatal en PHP 8
 	$cantidadv = $_POST['cantidadv'];
 	$preciov = $_POST['preciov'];
 	$preciocv = $_POST['preciocv'] ?? [];

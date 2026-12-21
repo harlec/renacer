@@ -20,7 +20,7 @@ if (isset($_POST) && !empty($_POST)) {
 	$fecha = $_POST['fecha'];
 	$destino = $_POST['destino'];
 
-	$id_p = $_POST['id_pro'];
+	$id_p = (array)($_POST['id_pro'] ?? []); // (array): count(null) es error fatal en PHP 8
 	// floatval: en PHP 8 una cantidad vacía ('') en una operación aritmética es error fatal
 	$cantidad = array_map('floatval', (array)($_POST['cantidad'] ?? []));
 	$origen = $_POST['origen'];

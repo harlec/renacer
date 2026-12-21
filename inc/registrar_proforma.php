@@ -25,7 +25,7 @@ if (isset($_POST) && !empty($_POST)) {
 	$cliente = $_POST['cliente'];
 	$tipo = $_POST['tipo'];
 	$fecha_ope = date("Y-m-d H:i:s");
-	$id_p = $_POST['id_pro'];
+	$id_p = (array)($_POST['id_pro'] ?? []); // (array): count(null) es error fatal en PHP 8
 	$fv= $_POST['fv'];
 	$precio = $_POST['precio'];
 	$cantidad = $_POST['cantidad'];

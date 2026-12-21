@@ -47,7 +47,7 @@ if (isset($_POST) && !empty($_POST)) {
 	if ($flete_total <= 0) { $flete_modo = 'ninguno'; $flete_tarifa = 0; $flete_bultos = 0; $flete_total = 0; }
 	$metodo_flete = in_array($_POST['metodo_flete'] ?? '', $metodos_pago_validos, true) ? $_POST['metodo_flete'] : 'efectivo';
 	//item
-	$id_p = $_POST['id_pro'];
+	$id_p = (array)($_POST['id_pro'] ?? []); // (array): count(null) es error fatal en PHP 8
 	$unidad= $_POST['unidad'];
 	$precio = $_POST['precio'];
 	// floatval: en PHP 8 una cantidad vacía ('') en una operación aritmética es error fatal
