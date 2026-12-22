@@ -1,6 +1,8 @@
 <?php
+require_once __DIR__ . '/csrf.php'; csrf_requerir_origen(); // modifica datos por GET
 // Borrado suave (estado='0'), mismo patrón que inc/borrar_producto.php.
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['id_usr'])) {

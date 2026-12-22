@@ -18,7 +18,7 @@ foreach ($ventas_list as $value) {
 	//$marca->order_by('id_stock','desc');
 	$marca1 = $marca->get_one();
 	$marcan = $marca1['marca'];
-	$fecha = $_POST['fechaini'];
+	$fecha = preg_match('/^\d{4}-\d{2}-\d{2}$/', $_POST['fechaini'] ?? '') ? $_POST['fechaini'] : date('Y-m-d'); // validada: se imprime en la página y en JS
 
 	$stockt = 0;
 	$stock = Sdba::table('stock');

@@ -2,6 +2,9 @@
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 
+// CSRF: un formulario enviado (POST) desde otro sitio se rechaza (ver inc/csrf.php)
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') require_once __DIR__ . '/csrf.php';
+
 if (!empty($_SESSION['ingress'])) {
 
 	$usuario = $_SESSION['usuario'];

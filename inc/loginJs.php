@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 ini_set('display_errors', '0'); // errores al log, no a la respuesta
 ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);

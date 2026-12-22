@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Fuente de datos para el select2 de "Factura simple" en notas_venta.php.
 // Devuelve presentaciones de producto (variante_p) que calzan con el término buscado,
 // en el formato {results:[{id,text,...}]} que espera select2.

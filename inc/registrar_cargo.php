@@ -1,5 +1,7 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 header('Content-Type: application/json');
 
 if (!isset($_SESSION['id_usr'])) {

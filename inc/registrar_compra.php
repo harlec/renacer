@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 
 // Sesión vencida: no se guarda nada (antes se grababa stock con compra 0 y usuario nulo)

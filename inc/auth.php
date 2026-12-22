@@ -9,6 +9,9 @@
 
 if (session_status() === PHP_SESSION_NONE) session_start();
 
+// CSRF: rechaza peticiones que declaran venir de otro sitio (ver csrf.php)
+require_once __DIR__ . '/csrf.php';
+
 function auth_rechazar($mensaje, $extra = []) {
     if (!headers_sent()) header('Content-Type: application/json; charset=utf-8');
     echo json_encode(array_merge(['respuesta' => false, 'ok' => false, 'mensaje' => $mensaje], $extra));

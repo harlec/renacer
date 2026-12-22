@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; csrf_requerir_origen(); // modifica datos por GET
 // Borra un periodo de balance (solo la configuración del periodo; no toca ventas, compras ni gastos).
 ob_start();
 ini_set('display_errors', '0');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 header('Content-Type: application/json');
 

@@ -4,6 +4,7 @@
 // (y que antes fallaba en silencio por la restricción de llave foránea).
 session_start();
 require_once __DIR__ . '/auth.php'; auth_requiere_admin();
+csrf_requerir_origen(); // modifica datos por GET: exige origen
 
 include('sdba/sdba.php'); // include main file
 

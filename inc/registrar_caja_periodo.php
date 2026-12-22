@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Crea un periodo de balance con su caja inicial.
 ob_start();
 ini_set('display_errors', '0');

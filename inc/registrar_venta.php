@@ -111,7 +111,8 @@ if (isset($_POST) && !empty($_POST)) {
             }
 
             // Normalizar nombre: sin espacios extra, todo en mayúsculas
-            $cliente = strtoupper(trim($cliente));
+            require_once(__DIR__ . '/cliente_helper.php');
+            $cliente = strtoupper(texto_limpio($cliente)); // sin < > " (XSS)
             $cliente_safe = $conn->real_escape_string($cliente);
             require_once(__DIR__ . '/cliente_helper.php');
 

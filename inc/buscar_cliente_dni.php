@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Búsqueda de cliente por DNI para la pantalla de ventas (opcional y no bloqueante).
 //  1) Si ya hay un cliente con ese DNI -> se usa ese.
 //  2) Si no, se consulta el nombre completo en Migo (timeout corto) y se buscan clientes ya

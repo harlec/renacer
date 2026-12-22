@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 require_once __DIR__ . '/preventa_control.php';
 preventa_requerir_json();

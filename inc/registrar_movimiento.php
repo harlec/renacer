@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Registra un adelanto en efectivo a un empleado, con su fecha real, dividido en una o
 // varias cuotas (montos[]): cada cuota se descuenta en una planilla distinta, en el
 // orden en que se vayan generando (ver inc/registrar_planilla_periodo.php), sin importar
@@ -8,6 +9,7 @@ ob_start();
 ini_set('display_errors', '0');
 error_reporting(0);
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 ob_clean();
 header('Content-Type: application/json');
 

@@ -2,7 +2,7 @@
 include('inc/control.php');
 include('inc/sdba/sdba.php'); // include main file
 
-	$id=$_GET['id'];
+	$id = intval($_GET['id'] ?? 0); // intval: el id de la URL se imprime en la página (XSS) y va a SQL
 	$ventas1 = Sdba::table('comprobantes'); // creating table object
 	$ventas1->where('id_comprobante',$id);
 	$ventas_l1 = $ventas1->get_one();

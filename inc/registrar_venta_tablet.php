@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 if (empty($_SESSION['ingress'])) {
     echo json_encode(['respuesta' => false, 'mensaje' => 'Sin sesión']);

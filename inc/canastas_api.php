@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // API de canastas (ver sql/add_canastas.sql y canastas.php).
 //   POST accion=guardar   id, nombre, precio, categoria, items (JSON [{id_vp, cantidad}])
 //   POST accion=armar     id, cantidad   -> descuenta productos, suma canastas

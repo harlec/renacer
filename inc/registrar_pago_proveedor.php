@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Abona un monto contra el total adeudado a UN proveedor (varias compras a la
 // vez), repartiendo en cascada FIFO: se cancela primero la factura con
 // fecha_compromiso_pago (o fecha) más antigua, y el resto pasa a la siguiente.

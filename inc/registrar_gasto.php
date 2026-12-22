@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Registra un gasto (fijo, diario o puntual) en la tabla gastos.
 ob_start();
 ini_set('display_errors', '0');

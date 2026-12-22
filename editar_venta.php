@@ -12,7 +12,7 @@ if (!isset($_GET['id']) || empty($_GET['id'])) {
     exit();
 }
 
-$id_venta = $_GET['id'];
+$id_venta = intval($_GET['id'] ?? 0); // intval: el id de la URL se imprime en la página (XSS) y va a SQL
 
 // Obtener datos de la venta
 $venta = Sdba::table('ventas');

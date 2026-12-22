@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Evolución de ventas por mes o por semana, agrupada por categoría o por producto.
 // Solo lectura. Misma convención que get_reporte_categorias.php: ventas no anuladas (estado != 2),
 // fecha de la venta = v.fecha_ope, y categorías agrupadas por NOMBRE (la tabla categorias tiene duplicados).

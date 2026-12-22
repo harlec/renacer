@@ -4,7 +4,7 @@ if ($_SESSION['type']=='operador') {
 	header("Location: dashboard.php"); exit;
 }
 
-$id = $_GET['id'];
+$id = intval($_GET['id'] ?? 0); // intval: el id de la URL se imprime en la página (XSS) y va a SQL
 include('inc/sdba/sdba.php'); // include main file
 include('inc/config_facturacion.php');
 

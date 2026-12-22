@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Registra un abono (pago parcial o total) contra una compra pendiente, para
 // inc/get o la pantalla cuentas_x_pagar.php. Espejo de inc/registrar_pago.php (ventas).
 ob_start();

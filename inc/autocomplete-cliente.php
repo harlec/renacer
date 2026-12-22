@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 if (!isset($_SESSION['id_usr'])) { echo '[]'; exit; }
 

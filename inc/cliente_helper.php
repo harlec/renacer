@@ -3,6 +3,17 @@
 // La fuente de verdad es la tabla cliente_fusiones (no clientes.estado). Si esa tabla
 // aún no existe (migración sin correr), todo sigue funcionando como si no hubiera fusiones.
 
+// Limpia un texto libre (nombre de cliente) ANTES de guardarlo: quita < > " ` y caracteres de
+// control, con los que se inyecta HTML/JS (XSS). El nombre de un cliente lo escriben los
+// vendedores y se muestra en decenas de pantallas de administración; limpiarlo al guardar
+// protege todas a la vez. El apóstrofe se conserva (D'ANGELO es un nombre válido).
+function texto_limpio($s, $max = 150)
+{
+    $s = preg_replace('/\s+/u', ' ', (string)$s);                 // saltos de línea/tabs -> espacio
+    $s = trim(preg_replace('/[<>"`\x00-\x1F\x7F]/u', '', $s));
+    return function_exists('mb_substr') ? mb_substr($s, 0, $max) : substr($s, 0, $max);
+}
+
 function cliente_conn_helper()
 {
     $c = (require __DIR__ . '/db_conn.php');

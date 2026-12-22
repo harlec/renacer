@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Deshace una fusión: devuelve al duplicado sus ventas/preventas y lo reactiva.
 ob_start();
 ini_set('display_errors', '0');

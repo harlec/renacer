@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 header('Content-Type: application/json');
 
@@ -13,7 +14,8 @@ require_once __DIR__ . '/ia_helper.php';
 $conn = (require __DIR__ . '/db_conn.php');
 $conn->set_charset('utf8');
 
-$clienteNombre = strtoupper(trim($_POST['cliente'] ?? ''));
+require_once __DIR__ . '/cliente_helper.php';
+$clienteNombre = strtoupper(texto_limpio($_POST['cliente'] ?? '')); // sin < > " (XSS)
 $productos  = $_POST['producto_id'] ?? [];
 $cantidades = $_POST['cantidad'] ?? [];
 $textoIa    = $_POST['texto_ia'] ?? '';

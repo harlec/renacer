@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Crea un periodo de planilla y genera automáticamente una línea de planilla_detalle
 // por cada empleado activo, con el sueldo del periodo (sueldo_mensual/dias_mes_referencia
 // * dias del periodo) y, por cada día con tardanza registrada en Asistencia dentro del

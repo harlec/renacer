@@ -15,7 +15,7 @@ $facturan = 0;
 	$factura_list = $factura->get_one();
 	$facturan = $factura_list['valor'] + 1;
 
-	$id = $_GET['id'];
+	$id = intval($_GET['id'] ?? 0); // intval: el id de la URL se imprime en la página (XSS) y va a SQL
 
 	//obtenemos fecha de la venta
 	$venta = Sdba::table('ventas'); // creating table object

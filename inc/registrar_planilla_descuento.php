@@ -1,10 +1,12 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Agrega una línea de descuento (fecha + importe) a un empleado dentro de una
 // planilla ya generada. Calco de inc/registrar_pago_compra.php.
 ob_start();
 ini_set('display_errors', '0');
 error_reporting(0);
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 ob_clean();
 header('Content-Type: application/json');
 

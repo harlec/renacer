@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Fusiona clientes duplicados en un cliente principal: las ventas y preventas del duplicado
 // pasan al principal y el duplicado queda registrado como fusionado en cliente_fusiones. No se borra nada; cada
 // fusión queda registrada en cliente_fusiones y se puede deshacer.

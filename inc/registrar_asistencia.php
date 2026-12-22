@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Guarda (upsert) la asistencia diaria de uno o varios empleados: hora real de
 // entrada/salida, calculando minutos de tardanza contra el horario programado
 // del empleado y las horas trabajadas. Espejo de inc/registrar_pago_compra.php.
@@ -6,6 +7,7 @@ ob_start();
 ini_set('display_errors', '0');
 error_reporting(0);
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 ob_clean();
 header('Content-Type: application/json');
 

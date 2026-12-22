@@ -4,6 +4,7 @@ ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);
 session_start();
 require_once __DIR__ . '/auth.php';
+csrf_requerir_origen(); // modifica datos por GET: exige origen
 
 include('sdba/sdba.php'); // include main file
 

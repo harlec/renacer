@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 if (empty($_SESSION['ingress'])) { http_response_code(403); exit; }
 

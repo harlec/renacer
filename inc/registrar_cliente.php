@@ -13,7 +13,8 @@ $mensajeError = 'hasta aca bien';
 
 //if (isset($_POST) && !empty($_POST)) {
 
-	$cliente = strtoupper(trim($_POST['cliente']));
+	require_once __DIR__ . '/cliente_helper.php';
+	$cliente = strtoupper(texto_limpio($_POST['cliente'] ?? '')); // sin < > " (XSS)
 	$documento = $_POST['documento'];
 	$telefono = $_POST['telefono'];
 	$email = $_POST['email'];

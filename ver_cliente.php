@@ -7,7 +7,7 @@ if ($_SESSION['type']=='operador') {
 
 include('inc/sdba/sdba.php');
 
-$id = $_GET['id'];
+$id = intval($_GET['id'] ?? 0); // intval: el id de la URL se imprime en la página (XSS) y va a SQL
 //obtnemos los datos del producto
 $ventas = Sdba::table('ventas'); // creating table object
 $ventas->where('cliente', $id);

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Marca (o quita) una venta pendiente como "a crédito": el cliente pagará después,
 // en la fecha indicada. Mientras esté marcada, sale de la cola normal de cobro
 // (inc/get_pagos_pendientes.php) y aparece en la pestaña "Crédito".

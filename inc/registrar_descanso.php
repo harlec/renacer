@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 // Guarda (reemplaza) los días de descanso programados de un empleado para un mes
 // dado: borra los descansos existentes de ese empleado dentro del mes y vuelve a
 // insertar los días seleccionados en el calendario. Espejo de inc/registrar_asistencia.php.
@@ -6,6 +7,7 @@ ob_start();
 ini_set('display_errors', '0');
 error_reporting(0);
 session_start();
+require_once __DIR__ . '/auth.php'; auth_requiere_admin(); // solo admin: sus pantallas ya bloquean al vendedor
 ob_clean();
 header('Content-Type: application/json');
 

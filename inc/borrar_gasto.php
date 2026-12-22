@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; csrf_requerir_origen(); // modifica datos por GET
 // Anula un gasto (no se borra físicamente, queda estado = 2 y deja de contar en el balance).
 ob_start();
 ini_set('display_errors', '0');

@@ -1,4 +1,5 @@
 <?php
+require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 ob_start();
 @ini_set('memory_limit', '512M');
 @set_time_limit(120);

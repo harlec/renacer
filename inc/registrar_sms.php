@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/auth.php';
+csrf_requerir_origen(); // modifica datos por GET: exige origen
 ini_set('display_errors', '0'); // errores al log, no a la respuesta
 ini_set('display_startup_errors', '0'); // errores al log, no a la respuesta
 error_reporting(E_ALL);
