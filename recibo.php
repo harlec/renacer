@@ -39,7 +39,22 @@ $facturan = 0;
 	// Premio TOP 50 (premios.php): sale UNA sola vez, en el primer ticket de una venta del cliente
 	// hecha después de asignarle el premio. Reimprimir ese mismo ticket lo vuelve a mostrar.
 	$premio = null;
-	if ($id > 0 && intval($cl) > 0) {
+	// Vista de prueba (botón "Probar ticket" de premios.php): recibo.php?id=X&prueba_premio=1|2.
+	// Muestra el mensaje con el premio armado hoy, SIN registrar nada (no toca el TOP 50 ni el stock).
+	$prueba_premio = intval($_GET['prueba_premio'] ?? 0);
+	if (in_array($prueba_premio, [1, 2], true) && ($_SESSION['type'] ?? '') === 'admin') {
+		try {
+			require_once __DIR__ . '/inc/premios_helper.php';
+			$cp = (require __DIR__ . '/inc/db_conn.php');
+			$cp->set_charset('utf8');
+			if (premios_migrado($cp)) {
+				$tp_p = premios_tipos($cp)[$prueba_premio] ?? null;
+				if ($tp_p) $premio = ['nombre' => $tp_p['nombre'], 'items' => $tp_p['items']];
+			}
+			$cp->close();
+		} catch (Throwable $e) { /* premios aún no instalados */ }
+	}
+	elseif ($id > 0 && intval($cl) > 0) {
 		try {
 			require_once __DIR__ . '/inc/premios_helper.php';
 			$cp = (require __DIR__ . '/inc/db_conn.php');

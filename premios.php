@@ -42,6 +42,12 @@ foreach ($rk['top'] as $t) {
     if ($t['asig']) { $asignados++; if ($t['asig']['id_venta_entrega']) $entregados++; }
 }
 $pendientes = count($rk['top']) - $asignados;
+// Última venta válida, para el botón "Probar ticket" (vista previa sin registrar nada)
+$ultima_venta = 0;
+if ($migrada) {
+    $ru = $conn->query("SELECT MAX(id_venta) AS id FROM ventas WHERE estado != '2'");
+    $ultima_venta = $ru ? intval($ru->fetch_assoc()['id']) : 0;
+}
 
 // Cuántos premios alcanzan con el stock actual (por tipo)
 function alcanza($items) {
@@ -219,6 +225,9 @@ function alcanza($items) {
 						<?php endforeach; ?>
 					</div>
 					<button class="btn btn-xs btn-default editar-tipo" data-tipo="<?= $tp ?>">Editar productos</button>
+					<?php if ($ultima_venta): ?>
+					<a class="btn btn-xs btn-info" target="_blank" href="recibo.php?id=<?= $ultima_venta ?>&prueba_premio=<?= $tp ?>" title="Vista previa con la última venta (v-<?= $ultima_venta ?>). No registra nada ni afecta el TOP 50.">Probar ticket</a>
+					<?php endif; ?>
 					<div class="editor" id="editor-<?= $tp ?>" style="display:none;margin-top:8px">
 						<div style="display:flex;gap:6px;margin-bottom:6px">
 							<select class="buscar-prod" data-tipo="<?= $tp ?>" style="flex:1"><option value=""></option></select>
