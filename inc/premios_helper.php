@@ -129,3 +129,55 @@ function arsort_compras(&$compras) {
 function premio_item_texto($it) {
     return floatval($it['cantidad']) . ' x ' . $it['nombre'] . ($it['variante'] ? ' (' . $it['variante'] . ')' : '');
 }
+
+/**
+ * Entrega el premio pendiente del cliente en esta venta (se llama desde inc/registrar_venta.php,
+ * dentro de su transacción). Descuenta el stock del premio con el motivo de la venta ('v-<id>'),
+ * así anular la venta lo devuelve (inc/borrar_venta.php) y el premio vuelve a quedar pendiente.
+ * Si no hay stock suficiente no entrega nada (la venta sigue normal y el premio queda pendiente).
+ * Devuelve el nombre del premio entregado o null.
+ */
+function premio_entregar_en_venta($conn, $venta_id, $id_cliente, $fecha) {
+    $venta_id = intval($venta_id); $id_cliente = intval($id_cliente);
+    if ($venta_id <= 0 || $id_cliente <= 0 || !premios_migrado($conn)) return null;
+    $camp = $conn->real_escape_string(PREMIOS_CAMPANIA);
+    $r = $conn->query("SELECT id_asig, id_tipo FROM premio_asignaciones
+                       WHERE campania = '$camp' AND id_cliente = $id_cliente AND id_venta_entrega IS NULL FOR UPDATE");
+    $a = $r ? $r->fetch_assoc() : null;
+    if (!$a) return null;
+    $tipos = premios_tipos($conn);
+    $tipo = $tipos[(int)$a['id_tipo']] ?? null;
+    if (!$tipo || !$tipo['items']) return null;
+
+    $demanda = [];
+    foreach ($tipo['items'] as $it) $demanda[$it['id_producto']] = ($demanda[$it['id_producto']] ?? 0) + $it['base'];
+    foreach ($demanda as $pid => $cant) {
+        $rs = $conn->query("SELECT stockp FROM productos WHERE id_producto = " . intval($pid) . " FOR UPDATE");
+        $st = $rs ? $rs->fetch_assoc() : null;
+        if (!$st || floatval($st['stockp']) + 1e-9 < $cant) return null;
+    }
+    $motivo = $conn->real_escape_string('v-' . $venta_id);
+    $fecha  = $conn->real_escape_string($fecha);
+    foreach ($tipo['items'] as $it) {
+        $pid = intval($it['id_producto']); $cant = round($it['base'], 3);
+        $conn->query("UPDATE productos SET stockp = ROUND(stockp - $cant, 3) WHERE id_producto = $pid");
+        $rs = $conn->query("SELECT stockp FROM productos WHERE id_producto = $pid");
+        $st = round(floatval($rs->fetch_assoc()['stockp']), 3);
+        $conn->query("INSERT INTO stock (producto, egreso, motivo, stock, fv, stockt, fecha, estado)
+                      VALUES ($pid, $cant, '$motivo', $st, '', $st, '$fecha', '0')");
+    }
+    $json = $conn->real_escape_string(json_encode(array_map(function ($it) {
+        return ['id_producto' => $it['id_producto'], 'id_vp' => $it['id_vp'], 'cantidad' => $it['cantidad'],
+                'base' => $it['base'], 'nombre' => $it['nombre'], 'variante' => $it['variante']];
+    }, $tipo['items']), JSON_UNESCAPED_UNICODE));
+    $conn->query("UPDATE premio_asignaciones SET id_venta_entrega = $venta_id, fecha_entrega = NOW(), items = '$json'
+                  WHERE id_asig = " . intval($a['id_asig']));
+    return $tipo['nombre'];
+}
+
+/** Al anular una venta: el premio que se entregó en ella vuelve a quedar pendiente (su stock ya lo devuelve la anulación). */
+function premio_liberar_de_venta($conn, $venta_id) {
+    $venta_id = intval($venta_id);
+    if ($venta_id <= 0 || !premios_migrado($conn)) return;
+    $conn->query("UPDATE premio_asignaciones SET id_venta_entrega = NULL, fecha_entrega = NULL, items = '[]' WHERE id_venta_entrega = $venta_id");
+}

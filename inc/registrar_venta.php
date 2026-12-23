@@ -11,6 +11,7 @@ $respuestaOk = false;
 $mensajeError = 'Error en el proceso';
 $venta_id      = null;
 $error_pid     = null;
+$premio_entregado = null;
 
 if (isset($_POST) && !empty($_POST)) {
 
@@ -257,6 +258,18 @@ if (isset($_POST) && !empty($_POST)) {
             // Congela el costo de cada línea (utilidad estable aunque el costo cambie después)
             require_once __DIR__ . '/precio_historial.php';
             costo_snapshot_venta($conn, $venta_id);
+            // Premio TOP 50 pendiente (premios.php): se entrega en esta compra y descuenta su stock.
+            if (!$es_empleado && !$es_propio) {
+                $conn->query("SAVEPOINT premio");
+                try {
+                    require_once(__DIR__ . '/premios_helper.php');
+                    $premio_entregado = premio_entregar_en_venta($conn, $venta_id, $id_cliente, $fecha_safe);
+                } catch (Throwable $e) {
+                    // Cualquier falla del premio no debe tumbar la venta: se deshace solo lo del premio.
+                    try { $conn->query("ROLLBACK TO SAVEPOINT premio"); } catch (Throwable $e2) {}
+                }
+            }
+
             $conn->commit();
             $respuestaOk = true;
             $mensajeError = 'entro';
@@ -273,4 +286,4 @@ if (isset($_POST) && !empty($_POST)) {
 }
 
 ob_clean();
-echo json_encode(['respuesta' => $respuestaOk, 'mensaje' => $mensajeError, 'venta_id' => $venta_id, 'error_producto_id' => $error_pid]);
+echo json_encode(['respuesta' => $respuestaOk, 'mensaje' => $mensajeError, 'venta_id' => $venta_id, 'error_producto_id' => $error_pid, 'premio' => $premio_entregado]);

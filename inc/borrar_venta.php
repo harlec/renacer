@@ -76,6 +76,13 @@ if ($id > 0) {
 
         $conn->query("UPDATE ventas SET estado = '2' WHERE id_venta = $id");
 
+        // Si en esta venta se entregó un premio TOP 50, vuelve a quedar pendiente
+        // (su stock se devolvió arriba junto con el resto de movimientos 'v-<id>').
+        try {
+            require_once(__DIR__ . '/premios_helper.php');
+            premio_liberar_de_venta($conn, $id);
+        } catch (Throwable $e) { /* premios no instalados */ }
+
         if ($mov) {
             $conn->query("DELETE FROM movimiento_cuotas WHERE id_movimiento = " . (int)$mov['id_movimiento']);
             $conn->query("DELETE FROM movimientos_empleado WHERE id_movimiento = " . (int)$mov['id_movimiento']);

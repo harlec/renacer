@@ -42,6 +42,9 @@ foreach ($rk['top'] as $t) {
     if ($t['asig']) { $asignados++; if ($t['asig']['id_venta_entrega']) $entregados++; }
 }
 $pendientes = count($rk['top']) - $asignados;
+// Premios aún no entregados por tipo (asignados o por asignar), para comparar con el stock
+$por_entregar = [1 => 0, 2 => 0];
+foreach ($rk['top'] as $t) if (!$t['asig'] || !$t['asig']['id_venta_entrega']) $por_entregar[$t['tipo']]++;
 // Última venta válida, para el botón "Probar ticket" (vista previa sin registrar nada)
 $ultima_venta = 0;
 if ($migrada) {
@@ -130,17 +133,18 @@ function alcanza($items) {
 						<span>Premio 1: <b><?= $cnt[1] ?> / <?= $tipos[1]['cupos'] ?? 10 ?></b></span>
 						<span>Premio 2: <b><?= $cnt[2] ?> / <?= $tipos[2]['cupos'] ?? 40 ?></b></span>
 						<span>Asignados: <b><?= $asignados ?></b></span>
-						<span>Ya salieron en ticket: <b><?= $entregados ?></b></span>
+						<span>Entregados: <b><?= $entregados ?></b></span>
 					</div>
 
 					<div class="alert alert-info" style="font-size:12px">
 						1) Arma el Premio 1 y el Premio 2 (panel derecho). 2) Marca con ★ a los <?= $tipos[1]['cupos'] ?? 10 ?> clientes del Premio 1; el resto recibe el Premio 2.
-						3) Con <b>Quitar</b> sacas a un cliente y sube el siguiente. 4) <b>Asignar premios</b> descuenta el stock.
-						El mensaje sorpresa sale <b>una sola vez</b>, al final del próximo ticket de cada cliente.
+						3) Con <b>Quitar</b> sacas a un cliente y sube el siguiente. 4) <b>Asignar premios</b> confirma a los ganadores (no toca el stock).
+						5) En la <b>próxima compra</b> de cada ganador se le entrega: sale una sola vez al final de su ticket y <b>recién ahí se descuenta el stock</b>.
+						Si se anula esa venta, el stock vuelve y el premio queda pendiente para su siguiente compra.
 					</div>
 
 					<?php if ($pendientes > 0): ?>
-					<button id="asignar-todos" class="btn btn-success btn-lg" style="margin-bottom:12px">Asignar premios a <?= $pendientes ?> cliente(s) (descuenta stock)</button>
+					<button id="asignar-todos" class="btn btn-success btn-lg" style="margin-bottom:12px">Asignar premios a <?= $pendientes ?> cliente(s)</button>
 					<?php endif; ?>
 
 					<table id="top" class="table table-condensed table-hover">
@@ -163,8 +167,8 @@ function alcanza($items) {
 								</td>
 								<td>
 									<?php if (!$a): ?><span class="text-muted">Sin asignar</span>
-									<?php elseif ($a['id_venta_entrega']): ?><span class="text-success">Salió en ticket <a href="ver_venta.php?id=<?= (int)$a['id_venta_entrega'] ?>">v-<?= (int)$a['id_venta_entrega'] ?></a></span><br><small class="text-muted"><?= h($a['fecha_entrega']) ?></small>
-									<?php else: ?><span class="text-primary">Asignado</span><br><small class="text-muted">sale en su próximo ticket</small>
+									<?php elseif ($a['id_venta_entrega']): ?><span class="text-success">Entregado en <a href="ver_venta.php?id=<?= (int)$a['id_venta_entrega'] ?>">v-<?= (int)$a['id_venta_entrega'] ?></a></span><br><small class="text-muted"><?= h($a['fecha_entrega']) ?></small>
+									<?php else: ?><span class="text-primary">Asignado</span><br><small class="text-muted">se entrega en su próxima compra</small>
 									<?php endif; ?>
 								</td>
 								<td class="num">
@@ -216,8 +220,11 @@ function alcanza($items) {
 				<div class="pr-card <?= $tp == 2 ? 'p2' : '' ?>">
 					<div style="display:flex;justify-content:space-between;align-items:center">
 						<b><?= h($tt['nombre']) ?></b>
-						<small class="text-muted"><?= $tt['cupos'] ?> cliente(s) · alcanza para <?= alcanza($tt['items']) ?></small>
+						<small class="text-muted"><?= $tt['cupos'] ?> cliente(s) · por entregar <?= $por_entregar[$tp] ?> · el stock alcanza para <?= alcanza($tt['items']) ?></small>
 					</div>
+					<?php if ($tt['items'] && $por_entregar[$tp] > alcanza($tt['items'])): ?>
+					<div class="text-danger" style="font-size:12px">Falta stock: a quien compre sin stock del premio no se le entrega (queda pendiente para su siguiente compra).</div>
+					<?php endif; ?>
 					<div style="margin:6px 0">
 						<?php if (!$tt['items']): ?><span class="text-danger" style="font-size:12px">Aún no tiene productos.</span><?php endif; ?>
 						<?php foreach ($tt['items'] as $it): ?>
@@ -245,7 +252,7 @@ function alcanza($items) {
 					</div>
 				</div>
 				<?php endforeach; ?>
-				<p class="text-muted" style="font-size:12px">Cambiar un premio no afecta a los ya asignados (ya se descontaron con lo que llevaban).</p>
+				<p class="text-muted" style="font-size:12px">Se entrega lo que lleve el premio al momento de la compra. Los ya entregados no cambian.</p>
 			</div>
 		</div>
 		<?php endif; ?>

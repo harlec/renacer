@@ -922,7 +922,15 @@ $('div.dataTables_filter input').on('keyup', function() {
 							swal(response.error_producto_id ? 'Sin stock' : 'Advertencia', response.mensaje, 'warning');
 						}else{
 							$(btn_guardar).hide();
-							document.location.href = "ver_venta.php?id="+response.venta_id;
+							var irVenta = function() { document.location.href = "ver_venta.php?id="+response.venta_id; };
+							if (response.premio) {
+								// Cliente del TOP 50: su premio se entregó en esta venta (ya se descontó del stock)
+								swal({ title: '¡Cliente premiado!', type: 'success', confirmButtonText: 'Entendido',
+								       html: 'Este cliente ganó el <b>' + $('<div>').text(response.premio).html() + '</b>.<br>Entrégaselo junto con su compra; saldrá en su ticket.' })
+								.then(irVenta, irVenta);
+							} else {
+								irVenta();
+							}
 						}
 					
 					},

@@ -3,8 +3,8 @@
 //   POST accion=guardar_tipo id_tipo, items (JSON [{id_vp, cantidad}])
 //   POST accion=ajuste       id_cliente, valor ('incluir' | 'excluir' | 'limpiar')
 //   POST accion=premio1      id_cliente, valor (1 | 0)
-//   POST accion=asignar      desde, hasta, [id_cliente]  -> descuenta stock
-//   POST accion=anular       id_asig                     -> devuelve stock (si aún no se entregó)
+//   POST accion=asignar      desde, hasta, [id_cliente]  -> confirma ganadores (el stock se descuenta al entregar)
+//   POST accion=anular       id_asig                     -> quita la asignación (si aún no se entregó)
 require_once __DIR__ . '/csrf.php'; // CSRF: rechaza origen ajeno
 session_start();
 header('Content-Type: application/json');
@@ -29,20 +29,6 @@ $id_usuario = intval($_SESSION['id_usr'] ?? 0);
 $accion     = $_POST['accion'] ?? '';
 $camp       = $conn->real_escape_string(PREMIOS_CAMPANIA);
 $id_cliente = intval($_POST['id_cliente'] ?? 0);
-
-function mover_stock_premio($conn, $pid, $delta, $motivo) {
-    $pid = intval($pid); $delta = round(floatval($delta), 3);
-    if ($pid <= 0 || $delta == 0) return;
-    $conn->query("UPDATE productos SET stockp = ROUND(stockp + ($delta), 3) WHERE id_producto = $pid");
-    $rs  = $conn->query("SELECT stockp FROM productos WHERE id_producto = $pid");
-    $st  = round(floatval($rs->fetch_assoc()['stockp']), 3);
-    $mot = $conn->real_escape_string($motivo);
-    $col = $delta > 0 ? 'ingreso' : 'egreso';
-    $abs = abs($delta);
-    $hoy = date('Y-m-d');
-    $conn->query("INSERT INTO stock (producto, $col, motivo, stock, fv, stockt, fecha, estado)
-                  VALUES ($pid, $abs, '$mot', $st, '', $st, '$hoy', '0')");
-}
 
 function asignado($conn, $camp, $id_cliente) {
     $r = $conn->query("SELECT id_asig FROM premio_asignaciones WHERE campania = '$camp' AND id_cliente = $id_cliente");
@@ -126,53 +112,24 @@ case 'asignar':
         if (empty($tipos[$t['tipo']]['items'])) responder(false, 'Primero arma el ' . $tipos[$t['tipo']]['nombre'] . ' (qué productos lleva).');
     }
 
-    $conn->begin_transaction();
-    try {
-        // Stock: se suma lo que piden todos los premios y se verifica con las filas bloqueadas.
-        $demanda = [];
-        foreach ($pend as $t) foreach ($tipos[$t['tipo']]['items'] as $it) {
-            $demanda[$it['id_producto']] = ($demanda[$it['id_producto']] ?? 0) + $it['base'];
-        }
-        foreach ($demanda as $pid => $cant) {
-            $r = $conn->query("SELECT stockp, nom_prod FROM productos WHERE id_producto = $pid FOR UPDATE");
-            $row = $r ? $r->fetch_assoc() : null;
-            if (!$row || floatval($row['stockp']) + 1e-9 < $cant) {
-                throw new Exception('Stock insuficiente de "' . ($row['nom_prod'] ?? "ID $pid") . '": hay ' . floatval($row['stockp'] ?? 0) . ' y se necesitan ' . round($cant, 3) . '.');
-            }
-        }
-        $ahora = date('Y-m-d H:i:s');
-        foreach ($pend as $t) {
-            $items = $tipos[$t['tipo']]['items'];
-            $json = $conn->real_escape_string(json_encode(array_map(function ($it) {
-                return ['id_producto' => $it['id_producto'], 'id_vp' => $it['id_vp'], 'cantidad' => $it['cantidad'],
-                        'base' => $it['base'], 'nombre' => $it['nombre'], 'variante' => $it['variante']];
-            }, $items), JSON_UNESCAPED_UNICODE));
-            $ok = $conn->query("INSERT INTO premio_asignaciones (campania, id_cliente, id_tipo, posicion, compras, items, fecha, usuario)
-                                VALUES ('$camp', {$t['id_cliente']}, {$t['tipo']}, {$t['posicion']}, " . round($t['monto'], 2) . ", '$json', '$ahora', $id_usuario)");
-            if (!$ok) throw new Exception('No se pudo asignar el premio a ' . $t['cliente'] . '.');
-            $id_asig = $conn->insert_id;
-            foreach ($items as $it) mover_stock_premio($conn, $it['id_producto'], -$it['base'], 'PREMIO-' . $id_asig);
-        }
-        $conn->commit();
-    } catch (Exception $e) {
-        $conn->rollback();
-        responder(false, $e->getMessage());
+    // Solo se confirma quién gana: el stock se descuenta cuando el cliente vuelve a comprar
+    // y se le entrega el premio (inc/registrar_venta.php -> premio_entregar_en_venta).
+    $ahora = date('Y-m-d H:i:s');
+    foreach ($pend as $t) {
+        $conn->query("INSERT IGNORE INTO premio_asignaciones (campania, id_cliente, id_tipo, posicion, compras, items, fecha, usuario)
+                      VALUES ('$camp', {$t['id_cliente']}, {$t['tipo']}, {$t['posicion']}, " . round($t['monto'], 2) . ", '[]', '$ahora', $id_usuario)");
     }
-    responder(true, count($pend) . ' premio(s) asignado(s). El stock ya se descontó; el mensaje saldrá en el próximo ticket de cada cliente.');
+    responder(true, count($pend) . ' premio(s) asignado(s). En la próxima compra de cada cliente se le entrega: sale en su ticket y recién ahí se descuenta el stock.');
 
 case 'anular':
+    // Solo si aún no se entregó (no hay stock que devolver: se descuenta al entregar).
     $id_asig = intval($_POST['id_asig'] ?? 0);
-    $conn->begin_transaction();
-    $r = $conn->query("SELECT * FROM premio_asignaciones WHERE id_asig = $id_asig FOR UPDATE");
+    $r = $conn->query("SELECT id_venta_entrega FROM premio_asignaciones WHERE id_asig = $id_asig");
     $a = $r ? $r->fetch_assoc() : null;
-    if (!$a) { $conn->rollback(); responder(false, 'La asignación no existe.'); }
-    if ($a['id_venta_entrega']) { $conn->rollback(); responder(false, 'Este premio ya salió en el ticket v-' . $a['id_venta_entrega'] . ': no se puede anular.'); }
-    foreach ((json_decode($a['items'], true) ?: []) as $it) {
-        mover_stock_premio($conn, $it['id_producto'], $it['base'], 'PREMIO-ANUL-' . $id_asig);
-    }
-    $conn->query("DELETE FROM premio_asignaciones WHERE id_asig = $id_asig");
-    $conn->commit();
-    responder(true, 'Asignación anulada; los productos volvieron al stock.');
+    if (!$a) responder(false, 'La asignación no existe.');
+    if ($a['id_venta_entrega']) responder(false, 'Este premio ya se entregó en la venta v-' . $a['id_venta_entrega'] . '. Para revertirlo, anula esa venta.');
+    $conn->query("DELETE FROM premio_asignaciones WHERE id_asig = $id_asig AND id_venta_entrega IS NULL");
+    responder(true, 'Asignación anulada.');
 }
 
 responder(false, 'Acción no válida.');

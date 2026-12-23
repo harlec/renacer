@@ -36,8 +36,8 @@ $facturan = 0;
 
 	$fechita = date("d-m-Y H:i:s", strtotime($venta_l['fecha_ope'])); 
 
-	// Premio TOP 50 (premios.php): sale UNA sola vez, en el primer ticket de una venta del cliente
-	// hecha después de asignarle el premio. Reimprimir ese mismo ticket lo vuelve a mostrar.
+	// Premio TOP 50 (premios.php): sale en el ticket de la venta en que se entregó (la primera
+	// compra del cliente después de asignarle el premio).
 	$premio = null;
 	// Vista de prueba (botón "Probar ticket" de premios.php): recibo.php?id=X&prueba_premio=1|2.
 	// Muestra el mensaje con el premio armado hoy, SIN registrar nada (no toca el TOP 50 ni el stock).
@@ -54,27 +54,18 @@ $facturan = 0;
 			$cp->close();
 		} catch (Throwable $e) { /* premios aún no instalados */ }
 	}
-	elseif ($id > 0 && intval($cl) > 0) {
+	elseif ($id > 0) {
+		// Premio entregado en ESTA venta (se registra al crear la venta: inc/registrar_venta.php).
+		// Solo se muestra; abrir o reimprimir el recibo no cambia nada.
 		try {
 			require_once __DIR__ . '/inc/premios_helper.php';
 			$cp = (require __DIR__ . '/inc/db_conn.php');
 			$cp->set_charset('utf8');
 			if (premios_migrado($cp)) {
-				$camp_p = $cp->real_escape_string(PREMIOS_CAMPANIA);
-				// (estado y fecha se leen de ventas aquí: el join con usuarios de arriba puede pisar 'estado')
-				$rp = $cp->query("SELECT a.*, t.nombre FROM premio_asignaciones a
-				                  JOIN premio_tipos t ON t.id_tipo = a.id_tipo
-				                  JOIN ventas v ON v.id_venta = $id AND v.cliente = a.id_cliente
-				                  WHERE a.campania = '$camp_p' AND v.estado != '2' AND v.consumo_propio IS NULL
-				                    AND (a.id_venta_entrega = $id OR (a.id_venta_entrega IS NULL AND a.fecha <= v.fecha_ope))");
+				$rp = $cp->query("SELECT t.nombre FROM premio_asignaciones a JOIN premio_tipos t ON t.id_tipo = a.id_tipo
+				                  WHERE a.id_venta_entrega = $id LIMIT 1");
 				$pa = $rp ? $rp->fetch_assoc() : null;
-				if ($pa && !$pa['id_venta_entrega']) {
-					// Se marca como entregado solo si nadie lo tomó antes (otro ticket al mismo tiempo)
-					$cp->query("UPDATE premio_asignaciones SET id_venta_entrega = $id, fecha_entrega = NOW()
-					            WHERE id_asig = " . intval($pa['id_asig']) . " AND id_venta_entrega IS NULL");
-					if ($cp->affected_rows !== 1) $pa = null;
-				}
-				if ($pa) $premio = ['nombre' => $pa['nombre'], 'items' => json_decode($pa['items'], true) ?: []];
+				if ($pa) $premio = ['nombre' => $pa['nombre'], 'items' => []];
 			}
 			$cp->close();
 		} catch (Throwable $e) { /* premios aún no instalados */ }
