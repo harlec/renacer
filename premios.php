@@ -305,10 +305,10 @@ $(function() {
 		});
 	}
 	$('#asignar-todos').on('click', function() {
-		asignar(0, 'Se asignará el premio a todos los clientes del TOP que aún no lo tienen y se descontará el stock.');
+		asignar(0, 'Se asignará el premio a todos los clientes del TOP que aún no lo tienen. El stock NO se descuenta ahora: se descuenta cuando cada cliente vuelva a comprar y se le entregue.');
 	});
 	$('.asignar-uno').on('click', function() {
-		asignar($(this).data('id'), 'Se asignará el premio a ' + $(this).data('nombre') + ' y se descontará el stock.');
+		asignar($(this).data('id'), 'Se asignará el premio a ' + $(this).data('nombre') + '. El stock se descuenta cuando vuelva a comprar y se le entregue.');
 	});
 	$('.anular').on('click', function() {
 		var id = $(this).data('id'), nombre = $(this).data('nombre');
