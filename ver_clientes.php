@@ -73,6 +73,7 @@ foreach ($ventas_list as $value) {
 	      		<li>
 	      			<a class="" href="clientes_duplicados.php">Duplicados</a>
 	      		</li>
+	      		<?php if (($_SESSION['type'] ?? '') === 'admin'): ?><li><a class="" href="premios.php">Premios</a></li><?php endif; ?>
 	      	</ul>
 	      </div>
 	    </nav>

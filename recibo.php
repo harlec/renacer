@@ -35,6 +35,35 @@ $facturan = 0;
 
 
 	$fechita = date("d-m-Y H:i:s", strtotime($venta_l['fecha_ope'])); 
+
+	// Premio TOP 50 (premios.php): sale UNA sola vez, en el primer ticket de una venta del cliente
+	// hecha después de asignarle el premio. Reimprimir ese mismo ticket lo vuelve a mostrar.
+	$premio = null;
+	if ($id > 0 && intval($cl) > 0) {
+		try {
+			require_once __DIR__ . '/inc/premios_helper.php';
+			$cp = (require __DIR__ . '/inc/db_conn.php');
+			$cp->set_charset('utf8');
+			if (premios_migrado($cp)) {
+				$camp_p = $cp->real_escape_string(PREMIOS_CAMPANIA);
+				// (estado y fecha se leen de ventas aquí: el join con usuarios de arriba puede pisar 'estado')
+				$rp = $cp->query("SELECT a.*, t.nombre FROM premio_asignaciones a
+				                  JOIN premio_tipos t ON t.id_tipo = a.id_tipo
+				                  JOIN ventas v ON v.id_venta = $id AND v.cliente = a.id_cliente
+				                  WHERE a.campania = '$camp_p' AND v.estado != '2' AND v.consumo_propio IS NULL
+				                    AND (a.id_venta_entrega = $id OR (a.id_venta_entrega IS NULL AND a.fecha <= v.fecha_ope))");
+				$pa = $rp ? $rp->fetch_assoc() : null;
+				if ($pa && !$pa['id_venta_entrega']) {
+					// Se marca como entregado solo si nadie lo tomó antes (otro ticket al mismo tiempo)
+					$cp->query("UPDATE premio_asignaciones SET id_venta_entrega = $id, fecha_entrega = NOW()
+					            WHERE id_asig = " . intval($pa['id_asig']) . " AND id_venta_entrega IS NULL");
+					if ($cp->affected_rows !== 1) $pa = null;
+				}
+				if ($pa) $premio = ['nombre' => $pa['nombre'], 'items' => json_decode($pa['items'], true) ?: []];
+			}
+			$cp->close();
+		} catch (Throwable $e) { /* premios aún no instalados */ }
+	}
 	
 	$ventas = Sdba::table('detalle_ventas'); // creating table object
 	$ventas->where('venta', $id);
@@ -271,6 +300,34 @@ Tu postrer estado será muy grande”</h6>
 					GRACIAS POR TU PREFERENCIA<br>
 					Todo reclamo deberá realizarse dentro de los
 					13 días posteriores a la emisión de la boleta.</h6>
+
+<?php if ($premio): require_once __DIR__ . '/inc/premios_helper.php'; ?>
+<div style="font-weight:bold; font-size:11px; line-height:1.4; margin-top:6px;"><?php // misma fuente que el nombre del producto en el detalle ?>
+	******************************<br>
+	&nbsp;&nbsp;¡ G R A C I A S &nbsp;P O R<br>
+	&nbsp;&nbsp;E S T E &nbsp;A Ñ O &nbsp;J U N T O S !<br>
+	******************************<br>
+	AGRADECEMOS A DIOS POR TU<br>
+	CONFIANZA Y PREFERENCIA.<br><br>
+	"Aunque tu principio haya sido<br>
+	pequeño, tu postrer estado será<br>
+	muy grande." - Job 8:7<br><br>
+	------------------------------<br>
+	<b>¡SORPRESA! ERES PARTE DE<br>
+	NUESTRO TOP 50 Y GANASTE:</b><br>
+	<span style="font-size:13px;">&nbsp;&nbsp;** <?= htmlspecialchars($premio['nombre']) ?> **</span><br>
+	<?php foreach ($premio['items'] as $it): ?>
+	&nbsp;- <?= htmlspecialchars(premio_item_texto($it)) ?><br>
+	<?php endforeach; ?>
+	------------------------------<br>
+	==============================<br>
+	¡DIOS TE BENDIGA Y PRÓSPERO<br>
+	AÑO NUEVO!<br>
+	Te desea:<br>
+	&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;G R U P O &nbsp;A V A S A<br>
+	==============================
+</div>
+<?php endif; ?>
 
 <?php
 use Dompdf\Dompdf;
