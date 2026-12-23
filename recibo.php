@@ -316,31 +316,30 @@ Tu postrer estado será muy grande”</h6>
 					Todo reclamo deberá realizarse dentro de los
 					13 días posteriores a la emisión de la boleta.</h6>
 
-<?php if ($premio): require_once __DIR__ . '/inc/premios_helper.php'; ?>
-<div style="font-weight:bold; font-size:11px; line-height:1.4; margin-top:6px;"><?php // misma fuente que el nombre del producto en el detalle ?>
-	******************************<br>
-	&nbsp;&nbsp;¡ G R A C I A S &nbsp;P O R<br>
-	&nbsp;&nbsp;E S T E &nbsp;A Ñ O &nbsp;J U N T O S !<br>
-	******************************<br>
+<?php if ($premio): ?>
+<?php // misma fuente que el nombre del producto; centrado. Las líneas tienen distinto número de
+      // caracteres para que midan lo mismo (en Helvetica el '*' es más angosto que el '='). ?>
+<div style="font-weight:bold; font-size:11px; line-height:1.4; margin-top:6px; text-align:center;">
+	****************************************<br>
+	¡ G R A C I A S &nbsp;P O R<br>
+	E S T E &nbsp;A Ñ O &nbsp;J U N T O S !<br>
+	****************************************<br>
 	AGRADECEMOS A DIOS POR TU<br>
 	CONFIANZA Y PREFERENCIA.<br><br>
 	"Aunque tu principio haya sido<br>
 	pequeño, tu postrer estado será<br>
-	muy grande." - Job 8:7<br><br>
-	------------------------------<br>
-	<b>¡SORPRESA! ERES PARTE DE<br>
-	NUESTRO TOP 50 Y GANASTE:</b><br>
-	<span style="font-size:13px;">&nbsp;&nbsp;** <?= htmlspecialchars($premio['nombre']) ?> **</span><br>
-	<?php foreach ($premio['items'] as $it): ?>
-	&nbsp;- <?= htmlspecialchars(premio_item_texto($it)) ?><br>
-	<?php endforeach; ?>
-	------------------------------<br>
-	==============================<br>
+	muy grande." - Job 8:7<br>
+	--------------------------------------------<br>
+	¡SORPRESA! ERES PARTE DE<br>
+	NUESTRO TOP 50 Y GANASTE:<br>
+	<span style="font-size:14px;">** <?= htmlspecialchars($premio['nombre']) ?> **</span><br>
+	--------------------------------------------<br>
+	===========================<br>
 	¡DIOS TE BENDIGA Y PRÓSPERO<br>
 	AÑO NUEVO!<br>
 	Te desea:<br>
-	&nbsp;&nbsp;&nbsp;&nbsp;&nbsp;G R U P O &nbsp;A V A S A<br>
-	==============================
+	G R U P O &nbsp;A V A S A<br>
+	===========================
 </div>
 <?php endif; ?>
 
